@@ -1,0 +1,23 @@
+# Experiment 3: observer access (proposal §9).
+# Ideal records (CNOT copies on 6 environment qubits). One observer reads two of them,
+# along an axis turned from Z (the pointer basis) towards X, with readout error eps.
+# Knowledge K falls from 1 to 1/2 as the axis turns to X: the records are there, but
+# measuring in the wrong basis cannot reach them (H3).
+kind: sweep
+name: exp3_observer_access
+description: Mean posterior on the true value and informed consensus against measurement axis and readout error.
+plot: consensus
+base:
+  name: exp3_observer_access
+  idealisation: partial
+  seed: 20261221
+  n_trials: 500
+  system: {n_qubits: 1, initial_state: plus}
+  environment: {n_qubits: 6, initial_state: zero}
+  interaction: {uniform_theta: pi}
+  observers:
+    - {name: A, fragment: [E0, E1]}
+  analysis: {delta: 0.1}
+grid:
+  observers.0.basis_angle: [0, pi/8, pi/4, 3pi/8, pi/2]
+  observers.0.readout_error: [0, 0.05, 0.1, 0.2]

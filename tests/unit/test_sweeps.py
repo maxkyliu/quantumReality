@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import itertools
 import math
 from pathlib import Path
 
@@ -135,10 +136,18 @@ class TestReviewHardening:
         with pytest.raises(ValidationError, match="density"):
             SweepSpec.model_validate(data)
 
-    def test_list_index_paths_get_a_clear_message(self) -> None:
+    def test_list_index_paths_address_list_elements(self) -> None:
+        cfg = ExperimentConfig.model_validate(
+            {**base(), "observers": [{"name": "A", "fragment": ["E0"]}]}
+        )
+        changed = with_parameter(cfg, "observers.0.basis_angle", 0.5)
+        assert changed.observers[0].basis_angle == 0.5
+        assert cfg.observers[0].basis_angle == 0.0
+
+    def test_list_index_out_of_range_is_unknown(self) -> None:
         cfg = ExperimentConfig.model_validate(base())
-        with pytest.raises(ValueError, match="list elements"):
-            with_parameter(cfg, "interaction.couplings.0.theta", 1.0)
+        with pytest.raises(ValueError, match="unknown parameter path"):
+            with_parameter(cfg, "observers.0.basis_angle", 1.0)
 
 
 @pytest.mark.analytic
@@ -152,3 +161,37 @@ def test_experiment_2_shows_plateau_and_full_redundancy_for_ideal_copies() -> No
     assert result.rows[-1]["redundancy"] == pytest.approx(8.0)
     weakest = result.rows[0]["redundancy"]
     assert weakest is None  # theta = pi/8 never reaches 0.9 bits even with all 8 qubits
+
+
+@pytest.mark.analytic
+def test_experiment_3_observer_access_loses_knowledge_towards_x() -> None:
+    spec = load_sweep(SWEEPS / "exp3_observer_access.yaml")
+    assert spec.plot == "consensus"
+    rows = run_sweep(spec).rows
+    ideal = [r for r in rows if r["observers.0.readout_error"] == 0.0]
+    knowledge = [r["knowledge"] for r in sorted(ideal, key=lambda r: r["observers.0.basis_angle"])]
+    assert knowledge[0] == pytest.approx(1.0, abs=1e-10)
+    assert knowledge[-1] == pytest.approx(0.5, abs=1e-10)
+    assert all(b <= a + 1e-12 for a, b in itertools.pairwise(knowledge))
+    assert all(r["agreement"] is None for r in rows)
+
+
+@pytest.mark.analytic
+def test_experiment_8_sweep_reaches_informed_consensus_only_for_strong_coupling() -> None:
+    spec = load_sweep(SWEEPS / "exp8_consensus_sweep.yaml")
+    rows = run_sweep(spec).rows
+    first, last = rows[0], rows[-1]
+    assert first["informed_consensus"] == pytest.approx(0.0, abs=1e-10)
+    assert first["agreement"] == pytest.approx(1.0, abs=1e-10)  # consensus in ignorance
+    assert last["informed_consensus"] == pytest.approx(1.0, abs=1e-10)
+    assert last["redundancy"] == pytest.approx(6.0)
+
+
+@pytest.mark.unit
+def test_rows_without_observers_have_empty_observer_columns() -> None:
+    spec = SweepSpec.model_validate(
+        {"name": "s", "base": base(), "grid": {"interaction.uniform_theta": [1.0]}}
+    )
+    (row,) = run_sweep(spec).rows
+    assert row["knowledge"] is None
+    assert row["informed_consensus"] is None

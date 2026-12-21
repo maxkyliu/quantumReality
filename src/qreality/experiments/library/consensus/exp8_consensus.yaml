@@ -1,0 +1,15 @@
+# Experiment 8: Observer Consensus Formation (IMPLEMENTATION_PLAN.md §11).
+# Three observers own two environment qubits each. The record spreads stage by stage:
+# S -> A, then A -> B, then B -> C. Run: qreality consensus <this file> --plot
+kind: consensus
+name: exp8_consensus
+description: Staged spreading of a pointer record from observer to observer (ideal copies, Z readout).
+theta: pi
+fragment_size: 2
+n_observers: 3
+basis_angle: 0
+readout_error: 0
+dephasing: 0
+delta: 0.1
+seed: 20261221
+n_trials: 1000

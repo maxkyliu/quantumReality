@@ -249,3 +249,60 @@ class TestReviewHardeningViz:
         out = capsys.readouterr().out
         assert "not redundant" in out
         assert "undefined" not in out
+
+
+@pytest.mark.unit
+class TestObserverOutputs:
+    def test_run_writes_observer_tables_and_prints_consensus(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        out = tmp_path / "o"
+        assert main(["run", str(LIBRARY / "mvp_4_consensus.yaml"), "--out", str(out)]) == 0
+        printed = capsys.readouterr().out
+        assert "C* = 1" in printed
+        assert (out / "observers.csv").read_text().startswith("name,")
+        trials = (out / "trials.csv").read_text().splitlines()
+        assert trials[0].startswith("trial,true_value,observer")
+        assert len(trials) == 1 + 1000 * 3
+
+    def test_consensus_command_writes_stage_table_and_figure(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        out = tmp_path / "c"
+        args = [
+            "consensus",
+            str(LIBRARY / "consensus" / "exp8_consensus.yaml"),
+            "--out",
+            str(out),
+            "--plot",
+        ]
+        assert main(args) == 0
+        for name in ("consensus.csv", "consensus.json", "consensus.md", "consensus.png"):
+            assert (out / name).exists()
+        table = (out / "consensus.md").read_text()
+        assert "| Information distributed | Knows state | Knows state | Knows state |" in table
+        assert "Informed consensus" in capsys.readouterr().out
+
+    def test_consensus_sweep_plot(self, tmp_path: Path) -> None:
+        out = tmp_path / "s"
+        spec = LIBRARY / "sweeps" / "exp3_observer_access.yaml"
+        assert main(["sweep", str(spec), "--out", str(out), "--plot"]) == 0
+        svg = (out / "sweep.svg").read_text()
+        assert "Mean posterior on the true value" in svg
+        assert "Pairwise agreement" not in svg  # one observer: no agreement panel
+
+    def test_consensus_stage_plot_rejects_empty_rows(self, tmp_path: Path) -> None:
+        from qreality.viz import plot_consensus_stages
+
+        with pytest.raises(ValueError, match="no stages"):
+            plot_consensus_stages([], tmp_path / "x")
+
+
+@pytest.mark.unit
+def test_end_labels_are_spread_apart_in_input_order() -> None:
+    from qreality.viz.consensus import LABEL_GAP, spread_labels
+
+    placed = spread_labels([1.0, 1.0, 0.2])
+    assert placed[2] == pytest.approx(0.2)
+    assert abs(placed[0] - placed[1]) >= LABEL_GAP - 1e-12
+    assert max(placed[:2]) == pytest.approx(1.0)

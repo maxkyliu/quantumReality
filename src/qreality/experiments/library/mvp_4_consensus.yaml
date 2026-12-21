@@ -1,0 +1,24 @@
+# MVP scenario 4: Observer Consensus Formation, final stage (Experiment 8).
+# The pointer record spreads S -> A, then A -> B and B -> C by environment-to-environment
+# copying. Each observer reads only its own two qubits in the Z basis.
+# For every stage, run: qreality consensus .../consensus/exp8_consensus.yaml
+name: mvp_4_consensus
+description: A record copied from observer to observer reaches everyone, so all three independently infer the true pointer value (informed consensus, C* = 1).
+idealisation: ideal
+seed: 20261221
+n_trials: 1000
+system: {n_qubits: 1, initial_state: plus}
+environment: {n_qubits: 6, initial_state: zero}
+interaction:
+  couplings:
+    - {control: S0, target: E0, theta: pi}
+    - {control: S0, target: E1, theta: pi}
+    - {control: E0, target: E2, theta: pi}
+    - {control: E0, target: E3, theta: pi}
+    - {control: E2, target: E4, theta: pi}
+    - {control: E2, target: E5, theta: pi}
+observers:
+  - {name: A, fragment: [E0, E1]}
+  - {name: B, fragment: [E2, E3]}
+  - {name: C, fragment: [E4, E5]}
+analysis: {delta: 0.1}

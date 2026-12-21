@@ -1,0 +1,23 @@
+# Experiment 8 sweep: consensus against coupling strength.
+# Three observers, two environment qubits each, every qubit coupled to S by CRy(theta).
+# Weak coupling: everyone agrees but no one knows (consensus in ignorance).
+# Strong coupling: R_0.1 >= 3 and all three independently infer the pointer value.
+kind: sweep
+name: exp8_consensus_sweep
+description: Agreement, knowledge K and informed consensus C* against coupling, with R_0.1 per point.
+plot: consensus
+base:
+  name: exp8_consensus_sweep
+  idealisation: partial
+  seed: 20261221
+  n_trials: 500
+  system: {n_qubits: 1, initial_state: plus}
+  environment: {n_qubits: 6, initial_state: zero}
+  interaction: {uniform_theta: pi}
+  observers:
+    - {name: A, fragment: [E0, E1]}
+    - {name: B, fragment: [E2, E3]}
+    - {name: C, fragment: [E4, E5]}
+  analysis: {delta: 0.1}
+grid:
+  interaction.uniform_theta: [0, pi/8, pi/4, 3pi/8, pi/2, 5pi/8, 3pi/4, 7pi/8, pi]

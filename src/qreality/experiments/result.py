@@ -11,6 +11,14 @@ from typing import Any
 
 from qreality.config import ExperimentConfig
 from qreality.information import InformationProfile, ProfileRow, RecordsSection
+from qreality.observers import (
+    ConsensusMetrics,
+    Estimate,
+    Observation,
+    ObserverSection,
+    ObserverSummary,
+    Trial,
+)
 
 Matrix = tuple[tuple[float, ...], ...]
 
@@ -78,7 +86,7 @@ class RunResult:
     provenance: Provenance
     physical: PhysicalSection
     records: RecordsSection | None = None
-    observer: None = None
+    observer: ObserverSection | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -86,7 +94,7 @@ class RunResult:
             "provenance": asdict(self.provenance),
             "physical": asdict(self.physical),
             "records": None if self.records is None else asdict(self.records),
-            "observer": self.observer,
+            "observer": None if self.observer is None else asdict(self.observer),
         }
 
     @classmethod
@@ -96,6 +104,7 @@ class RunResult:
             provenance=Provenance(**data["provenance"]),
             physical=PhysicalSection.from_dict(data["physical"]),
             records=_records_from_dict(data.get("records")),
+            observer=_observer_from_dict(data.get("observer")),
         )
 
 
@@ -115,6 +124,34 @@ def _records_from_dict(data: dict[str, Any] | None) -> RecordsSection | None:
         headline_redundancy=data["headline_redundancy"],
         symmetric=data["symmetric"],
         exact=data["exact"],
+    )
+
+
+def _observer_from_dict(data: dict[str, Any] | None) -> ObserverSection | None:
+    if data is None:
+        return None
+    return ObserverSection(
+        delta=data["delta"],
+        n_trials=data["n_trials"],
+        n_joint_outcomes=data["n_joint_outcomes"],
+        exact=None if data["exact"] is None else ConsensusMetrics(**data["exact"]),
+        sampled={name: Estimate(**est) for name, est in data["sampled"].items()},
+        observers=tuple(
+            ObserverSummary(**{**o, "fragment": tuple(o["fragment"])}) for o in data["observers"]
+        ),
+        trials=tuple(
+            Trial(
+                index=t["index"],
+                true_value=t["true_value"],
+                observations=tuple(
+                    Observation(
+                        **{**o, "qubits": tuple(o["qubits"]), "posterior": tuple(o["posterior"])}
+                    )
+                    for o in t["observations"]
+                ),
+            )
+            for t in data["trials"]
+        ),
     )
 
 

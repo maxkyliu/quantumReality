@@ -1,4 +1,5 @@
-"""Command-line interface: ``qreality run CONFIG`` and ``qreality sweep SPEC``."""
+"""Command-line interface: ``qreality run CONFIG``, ``qreality sweep SPEC`` and
+``qreality consensus SPEC`` (Experiment 8, Observer Consensus Formation)."""
 
 from __future__ import annotations
 
@@ -16,9 +17,20 @@ import yaml
 from pydantic import ValidationError
 
 from qreality.config import load_config
-from qreality.experiments import RunResult, load_sweep, run_experiment, run_sweep
+from qreality.experiments import (
+    RunResult,
+    consensus_markdown,
+    load_consensus,
+    load_sweep,
+    run_consensus,
+    run_experiment,
+    run_sweep,
+    stage_rows,
+)
 from qreality.experiments.runner import package_version
 from qreality.export import (
+    observer_rows,
+    trial_rows,
     write_profile_csv,
     write_result_json,
     write_rows_csv,
@@ -69,6 +81,15 @@ def _parser() -> argparse.ArgumentParser:
     sweep.add_argument("spec", type=Path)
     sweep.add_argument("--out", type=Path, default=Path("results"), help="output folder")
     sweep.add_argument("--plot", action="store_true", help="also write sweep.png and sweep.svg")
+
+    consensus = sub.add_parser(
+        "consensus", help="run Experiment 8 (Observer Consensus Formation) stage by stage"
+    )
+    consensus.add_argument("spec", type=Path)
+    consensus.add_argument("--out", type=Path, default=Path("results"), help="output folder")
+    consensus.add_argument(
+        "--plot", action="store_true", help="also write consensus.png and consensus.svg"
+    )
     return parser
 
 
@@ -77,18 +98,68 @@ def _run(config_path: Path, out: Path) -> None:
     with _Staging(out) as stage:
         write_result_json(result, stage / "result.json")
         write_steps_csv(result, stage / "steps.csv")
+        written = ["result.json", "steps.csv"]
         if result.records is not None:
             write_profile_csv(result, stage / "records.csv")
+            written.append("records.csv")
+        if result.observer is not None:
+            write_rows_csv(observer_rows(result), stage / "observers.csv")
+            write_rows_csv(trial_rows(result), stage / "trials.csv")
+            written += ["observers.csv", "trials.csv"]
     final = result.physical.final.system
     coherence = "n/a" if final.pointer_coherence is None else f"{final.pointer_coherence:.6f}"
     sys.stdout.write(
         f"{result.config.name}: {len(result.physical.steps)} steps "
         f"({result.physical.representation}); final purity {final.purity:.6f}, "
         f"entropy {final.entropy:.6f} bits, |rho01| {coherence}\n"
-        f"{_redundancy_line(result)}"
-        f"config hash {result.provenance.config_hash}\nwrote {out}/result.json, steps.csv"
-        f"{', records.csv' if result.records is not None else ''}\n"
+        f"{_redundancy_line(result)}{_observer_line(result)}"
+        f"config hash {result.provenance.config_hash}\nwrote {out}/: {', '.join(written)}\n"
     )
+
+
+def _observer_line(result: RunResult) -> str:
+    section = result.observer
+    if section is None:
+        return ""
+    if section.exact is not None:
+        metrics = section.exact
+        values = {
+            "agreement": metrics.agreement,
+            "K": metrics.knowledge,
+            "C*": metrics.informed_consensus,
+        }
+        source = "exact"
+    else:
+        values = {
+            "agreement": section.sampled["agreement"].mean
+            if "agreement" in section.sampled
+            else None,
+            "K": section.sampled["knowledge"].mean,
+            "C*": section.sampled["informed_consensus"].mean,
+        }
+        source = f"estimated from {len(section.trials)} trials"
+    shown = ", ".join(f"{k} = {v:.3g}" for k, v in values.items() if v is not None)
+    statuses = ", ".join(f"{o.name}: {o.status}" for o in section.observers)
+    return f"observers ({source}): {shown}\n  {statuses}\n"
+
+
+def _consensus(spec_path: Path, out: Path, plot: bool) -> None:
+    params = load_consensus(spec_path)
+    plotter = _load_plotter() if plot else None
+    result = run_consensus(params)
+    table = consensus_markdown(result)
+    written = ["consensus.csv", "consensus.json", "consensus.md"]
+    with _Staging(out) as stage:
+        write_rows_csv(stage_rows(result), stage / "consensus.csv")
+        payload = {"params": params.model_dump(mode="json"), "rows": stage_rows(result)}
+        (stage / "consensus.json").write_text(
+            json.dumps(payload, indent=2) + "\n", encoding="utf-8"
+        )
+        (stage / "consensus.md").write_text(table, encoding="utf-8")
+        if plotter is not None:
+            plotter.plot_consensus_stages(result.rows, stage / "consensus")
+            written += ["consensus.png", "consensus.svg"]
+    sys.stdout.write(f"{params.name}\n{table}wrote {out}/: {', '.join(written)}\n")
 
 
 def _redundancy_line(result: RunResult) -> str:
@@ -114,6 +185,12 @@ def _sweep(spec_path: Path, out: Path, plot: bool) -> None:
         (plotter.series_label({path: row[path] for path in varying}) if plotter else "", profile)
         for row, profile in zip(result.rows, result.profiles, strict=True)
     ]
+    if (
+        plotter is not None
+        and spec.plot == "consensus"
+        and not any(row.get("knowledge") is not None for row in result.rows)
+    ):
+        raise ValueError("plot 'consensus' needs observers in the sweep's base config")
     if plotter is not None and spec.plot == "decoherence":
         plotter.check_plottable(result.rows)
     payload = {
@@ -128,6 +205,13 @@ def _sweep(spec_path: Path, out: Path, plot: bool) -> None:
         if plotter is not None:
             if spec.plot == "decoherence":
                 plotter.plot_sweep(result.rows, stage / "sweep")
+            elif spec.plot == "consensus":
+                plotter.plot_consensus_sweep(
+                    result.rows,
+                    stage / "sweep",
+                    x_path=varying[0],
+                    series_path=varying[1] if len(varying) > 1 else None,
+                )
             else:
                 plotter.plot_information_profiles(
                     labelled, stage / "sweep", delta=spec.base.analysis.delta
@@ -149,8 +233,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "run":
             _run(args.config, args.out)
-        else:
+        elif args.command == "sweep":
             _sweep(args.spec, args.out, args.plot)
+        else:
+            _consensus(args.spec, args.out, args.plot)
     except (ValidationError, ValueError, OSError, yaml.YAMLError, ImportError) as exc:
         sys.stderr.write(f"qreality: error: {exc}\n")
         return EXIT_USER_ERROR

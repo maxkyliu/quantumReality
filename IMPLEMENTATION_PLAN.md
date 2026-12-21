@@ -198,20 +198,32 @@ Each phase works test-first, red then green then refactor, with at least 80% cov
   - **Cost.** Experiment 2 (N = 8, five couplings) runs in about 1 s through `qreality sweep …/exp2_redundant_records.yaml --plot`.
 
 ### Phase 3: Observer layer (2–3 weeks) → D3
-- [ ] `ObserverConfig`: fragment indices, measurement basis (Z, X, or an arbitrary Bloch angle), readout ε, observation time, prior, and inference method.
-- [ ] Joint Born-rule sampling across all observers plus the final S outcome (decision D4), with validation that fragments do not overlap.
-- [ ] Likelihoods from ρ_F\|x (decision D5), Bayesian posterior, and an evidence log that records which records were used and when.
-- [ ] Agreement: the headline score 1 − mean pairwise TV, mean pairwise JSD as the secondary metric, the knowledge measures K and C\*, and the MAP agreement rate. Exact expectations are used where the joint distribution can be enumerated; otherwise bootstrap confidence intervals over trials.
-- [ ] Experiment 8, Observer Consensus Formation (§11), including its staged-spreading circuit builder.
+- [x] `ObserverConfig`: fragment indices, measurement basis (Z, X, or an arbitrary Bloch angle), readout ε, observation time, prior, and inference method.
+- [x] Joint Born-rule sampling across all observers plus the final S outcome (decision D4), with validation that fragments do not overlap.
+- [x] Likelihoods from ρ_F\|x (decision D5), Bayesian posterior, and an evidence log that records which records were used and when.
+- [x] Agreement: the headline score 1 − mean pairwise TV, mean pairwise JSD as the secondary metric, the knowledge measures K and C\*, and the MAP agreement rate. Exact expectations are used where the joint distribution can be enumerated; otherwise bootstrap confidence intervals over trials.
+- [x] Experiment 8, Observer Consensus Formation (§11), including its staged-spreading circuit builder.
 - [ ] `schedule.py`: record creation time t_rec and delivery time t_rec + delay (Experiment 4). The belief timeline is plotted against both.
 - [ ] `filtering.py`: post-selection with selection rate and conditional against full distributions (Experiment 5).
-- [ ] Experiment 3 (observer access), Experiment 4 (delayed access), Experiment 5 (filtering).
-- [ ] **Negative-control tests (proposal §12):**
+- [ ] Experiment 3 (observer access) ✅, Experiment 4 (delayed access), Experiment 5 (filtering).
+- [~] **Negative-control tests (proposal §12):**
   - An observer with no fragments, or with uncorrelated ones, keeps posterior = prior, whatever other observers learn.
   - An X-basis observer on CNOT records gets a uniform posterior.
   - Every filter reports how many runs it excluded.
   - Observer computations never modify the physical state (checked by hashing state arrays before and after).
 - **Exit:** the binomial posterior oracle passes, every negative control passes, and Experiments 3–5 reproduce with fixed seeds.
+- **Status, 21 Dec 2026 (sprint 4).** Done:
+  - **Observer layer:** joint Born-rule sampling, likelihoods taken from the physics, Bayesian posteriors, the evidence log, and every metric (exact, plus trials with bootstrap CIs).
+  - **Checks:** the binomial posterior oracle passes to 1e-10, and all observer-side negative controls pass:
+    - no fragment or an uncorrelated fragment keeps the prior;
+    - an X-basis observer on CNOT records ends with a uniform posterior;
+    - readout error ε = 1/2 erases the records;
+    - the physical state's hash is unchanged.
+  - **Experiment 8** reproduces the stage table exactly. H1 (C* is monotone in R₀.₁) and H2 (parity gives |ρ₀₁| = 0 with C* = 0) are tests.
+  - **Experiment 3** is runnable as `qreality sweep …/exp3_observer_access.yaml --plot`.
+  - **New CLI and data:** `qreality consensus`; `run` now writes `observers.csv` and `trials.csv`; sweeps can address list elements such as `observers.0.basis_angle`.
+  - **Sprint 5:** `schedule.py` with Experiment 4, and `filtering.py` with Experiment 5 and its excluded-run control.
+  - **Observation-time rule:** `observe_at_step` is accepted only when the fragment stops changing by then. Reading earlier needs scheduling.
 
 ### Phase 4: Visual research UI (2–3 weeks) → D4
 - [ ] The Streamlit app reads only from `RunResult`, with no physics inside the UI.

@@ -101,3 +101,36 @@ Detector readout noise is **not** a quantum channel. It lives in the observer la
   - If no m reaches the threshold, R_δ is None ("not redundant").
   - If H(Π_S) = 0 (for example, S starts in \|0⟩), R_δ is undefined (None), because there is no pointer information to spread.
 - **Computing entropies.** For a pure global state, H(A) = H(complement of A), so each entropy is computed on the smaller side. Mixed global states have no such shortcut; they are limited to 12 qubits by the density-matrix cap.
+
+## 7. Observers (observer layer)
+
+Code: `src/qreality/observers/`. Experiment 8 is in `experiments/consensus.py`.
+
+- **Measurement.** Observer o measures each qubit of its fragment F_o along the axis at angle φ_o in the X–Z plane: φ = 0 is Z (the pointer basis) and φ = π/2 is X. Outcome 1 is the −axis direction. Each bit is then flipped independently with probability ε_o (readout error). The system register is measured in the pointer basis, which gives the true value x.
+- **Joint sampling (D4).** Fragments are disjoint, so these readings are one joint measurement of the global state. The table P(x, d₁, …, d_k) comes from the Born rule: rotate each measured axis onto Z, take the diagonal, sum out unread qubits, then apply the bit flips. Each trial draws x and every record from this table together, seeded with `default_rng([seed, 101])`.
+- **Observation time.** An observer may read at `observe_at_step` only if no later step acts on its fragment. A later coupling or noise channel touching any fragment qubit counts. Under that rule the local measurement commutes with every later operation, so the joint table of the final state is exact. Reading a fragment that is still changing is rejected, pending delayed-access scheduling (Experiment 4).
+- **Likelihood (D5).** P(d | x) = P(x, d) / P(x) = Tr[M_d ρ_{F|x}], where M_d is the noisy measurement operator. When P(x) = 0 the likelihood is uniform over records, so an impossible pointer value carries no evidence.
+- **Posterior.** P_o(x | d) ∝ prior_o(x) P(d | x). The prior is uniform unless the config gives one. A record that the observer's own prior rules out keeps the prior; such a record never occurs in expectations.
+- **Metrics, per joint outcome.** Each is then averaged with weight P, exactly when the table has at most 2²⁰ entries:
+  - Agreement: 1 − mean pairwise TV. This is the headline metric.
+  - JSD: mean pairwise Jensen–Shannon divergence, in bits.
+  - K: the mean over observers of P_o(x | d_o).
+  - C*: 1 if every P_o(x | d_o) ≥ 1 − δ, else 0.
+  - Knowing fraction: the share of observers with P_o(x | d_o) ≥ 1 − δ.
+  - MAP agreement: 1 if every observer's most probable value is the same, else 0.
+
+  The pairwise metrics need at least two observers; otherwise they are None. Trials report sample means with 95% percentile-bootstrap intervals: 1000 resamples, seeded with `[seed, 202]`.
+- **Observer status.** For each observer, p_knows = P(P_o(x | d_o) ≥ 1 − δ). Each observer's (x, d_o) marginal is small, so this is always computed exactly. The observer **knows the state** when p_knows ≥ 1 − δ; otherwise it is **uncertain**.
+- **Stage readings (Experiment 8).** Each stage gets one label:
+  - Informed consensus: C* ≥ 1 − δ.
+  - Consensus in ignorance: no observer knows, and agreement ≥ 1 − δ.
+  - Ignorance: no observer knows, and agreement is below 1 − δ.
+  - Private knowledge: exactly one observer knows.
+  - Partial consensus: any other case.
+- **Physical state.** Observer computations never modify the physical state. Every operation returns new arrays, and a test checks the state's hash.
+- **Limits and numerics.**
+  - A run may have at most 50 000 trials. Metrics use every trial, while the evidence log keeps only the first 1000.
+  - The bootstrap is drawn in chunks of 100 resamples, so memory stays bounded.
+  - Joint-table entries below 1e-13 are floating-point residue and are set to 0, so an impossible x cannot gain a likelihood from roundoff.
+  - MAP sets include ties within 1e-12.
+  - Experiment 8 is limited to 20 qubits, so its stage metrics stay exact.

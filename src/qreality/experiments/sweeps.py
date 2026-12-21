@@ -17,31 +17,33 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from qreality.config import ExperimentConfig, config_hash
 from qreality.experiments.runner import run_experiment
 from qreality.information import InformationProfile
+from qreality.observers import ObserverSection
 from qreality.physics.builder import MAX_DENSITY_QUBITS, uses_density
 
 MAX_SWEEP_POINTS = 2000
 # The information-profile figure draws one (1 − δ)·H(Π_S) threshold, so these must not vary.
 THRESHOLD_PATHS = ("analysis.delta", "system.initial_state", "system.n_qubits")
 GridValue = float | int | str | bool | None
+OBSERVER_COLUMNS = ("agreement", "jsd", "knowledge", "informed_consensus", "map_agreement")
 
 
-def _walk(data: dict[str, Any], path: str) -> tuple[dict[str, Any], str]:
-    """Return (parent mapping, leaf key) for ``path``, or raise ValueError if it is unknown."""
+def _step(node: Any, part: str, path: str) -> tuple[Any, str | int]:
+    """Resolve one path segment: a mapping key, or a list index such as ``observers.0``."""
+    if isinstance(node, dict) and part in node:
+        return node, part
+    if isinstance(node, list) and part.isdigit() and int(part) < len(node):
+        return node, int(part)
+    raise ValueError(f"unknown parameter path {path!r}")
+
+
+def _walk(data: dict[str, Any], path: str) -> tuple[Any, str | int]:
+    """Return (parent container, leaf key or index) for ``path``; ValueError if unknown."""
     *parents, leaf = path.split(".")
     node: Any = data
-    for part in path.split("."):
-        if part.isdigit():
-            raise ValueError(
-                f"parameter path {path!r} indexes into a list; list elements are not "
-                "addressable in sweeps yet"
-            )
     for part in parents:
-        if not isinstance(node, dict) or part not in node:
-            raise ValueError(f"unknown parameter path {path!r}")
-        node = node[part]
-    if not isinstance(node, dict) or leaf not in node:
-        raise ValueError(f"unknown parameter path {path!r}")
-    return node, leaf
+        container, key = _step(node, part, path)
+        node = container[key]
+    return _step(node, leaf, path)
 
 
 def with_parameter(config: ExperimentConfig, path: str, value: GridValue) -> ExperimentConfig:
@@ -62,7 +64,7 @@ class SweepSpec(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     kind: Literal["sweep"] = "sweep"
-    plot: Literal["decoherence", "information_profile"] = "decoherence"
+    plot: Literal["decoherence", "information_profile", "consensus"] = "decoherence"
     name: str = Field(min_length=1)
     description: str = ""
     base: ExperimentConfig
@@ -134,6 +136,8 @@ def run_sweep(spec: SweepSpec) -> SweepResult:
         result = run_experiment(config)
         final = result.physical.final.system
         records = result.records
+        observer = result.observer
+        metrics = None if observer is None else _observer_metrics(observer)
         profiles.append(None if records is None else records.profile)
         row: dict[str, Any] = {path: resolved_value(config, path) for path in point}
         row.update(
@@ -143,10 +147,21 @@ def run_sweep(spec: SweepSpec) -> SweepResult:
             pointer_coherence=final.pointer_coherence,
             pointer_entropy=None if records is None else records.profile.pointer_entropy,
             redundancy=None if records is None else records.headline_redundancy,
+            **{name: None if metrics is None else metrics[name] for name in OBSERVER_COLUMNS},
             config_hash=config_hash(config),
         )
         rows.append(row)
     return SweepResult(spec, tuple(rows), tuple(profiles))
+
+
+def _observer_metrics(section: ObserverSection) -> dict[str, float | None]:
+    """Exact metrics when the joint table was enumerable, sampled means otherwise."""
+    if section.exact is not None:
+        return {name: getattr(section.exact, name) for name in OBSERVER_COLUMNS}
+    return {
+        name: section.sampled[name].mean if name in section.sampled else None
+        for name in OBSERVER_COLUMNS
+    }
 
 
 def load_sweep(path: str | Path) -> SweepSpec:

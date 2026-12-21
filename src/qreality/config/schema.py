@@ -27,6 +27,7 @@ from qreality.config.angles import parse_angle
 
 MAX_TOTAL_QUBITS = 24  # hard memory cap: a 2^24 statevector is 256 MiB of complex128
 ALLOWED_DELTAS: tuple[float, ...] = (0.01, 0.05, 0.1, 0.2)
+MAX_TRIALS = 50_000  # observer trials per run; bootstrap memory grows with this
 PROBABILITY_SUM_TOL = 1e-9
 
 SingleQubitLabel = Literal["zero", "one", "plus", "minus"]
@@ -197,7 +198,7 @@ class ExperimentConfig(_Frozen):
     description: str = ""
     idealisation: Literal["ideal", "partial", "noisy"] = "ideal"
     seed: StrictInt = Field(ge=0)
-    n_trials: StrictInt = Field(default=1000, ge=1)
+    n_trials: StrictInt = Field(default=1000, ge=1, le=MAX_TRIALS)
     system: SystemConfig = SystemConfig()
     environment: EnvironmentConfig
     interaction: InteractionConfig = InteractionConfig()
