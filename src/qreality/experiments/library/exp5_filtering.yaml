@@ -1,0 +1,23 @@
+# Experiment 5: filtering and post-selection (proposal §9).
+# Partial records (CRy(pi/2)) and a noisy reader A. Each filter keeps only the runs that
+# meet a declared condition and reports how many it kept and excluded. Conditional
+# distributions shift (after "A recorded 00", x = 0 becomes more likely; "B says 1" makes x = 1 certain), while the full
+# distribution and the physics stay exactly the same: a selection effect, not a change
+# in the process.
+name: exp5_filtering
+description: Selection rates and full versus conditional distributions for three declared filters.
+idealisation: partial
+seed: 20261221
+n_trials: 4000
+system: {n_qubits: 1, initial_state: plus}
+environment: {n_qubits: 6, initial_state: zero}
+interaction: {uniform_theta: pi/2}
+observers:
+  - {name: A, fragment: [E0, E1], readout_error: 0.1}
+  - {name: B, fragment: [E2, E3]}
+  - {name: C, fragment: [E4, E5]}
+filters:
+  - {name: A recorded 00, observer: A, kind: record, value: "00"}
+  - {name: A confident, observer: A, kind: confident}
+  - {name: B says 1, observer: B, kind: map, value: 1}
+analysis: {delta: 0.1}

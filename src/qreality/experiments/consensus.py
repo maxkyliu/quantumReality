@@ -179,7 +179,7 @@ def reading(statuses: tuple[str, ...], agreement: float, consensus: float, delta
 def run_consensus(params: ConsensusParams) -> ConsensusResult:
     rows = []
     for name, config in consensus_stage_configs(params):
-        result = run_experiment(config)
+        result = run_experiment(config, analyse_timeline=False)
         section = result.observer
         assert section is not None
         assert section.exact is not None

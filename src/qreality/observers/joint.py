@@ -7,10 +7,11 @@ probability ``readout_error``. The system register is measured in the pointer
 the global state, and the observers' records stay mutually consistent and consistent
 with the true pointer value.
 
-Observation time: an observer may read at ``observe_at_step``, but only when no later
-step acts on its fragment. A local measurement then commutes with every later operation,
-so reading it early and reading it at the end give the same joint distribution. Reading
-a fragment that is still changing needs delayed-access scheduling (Experiment 4).
+Observation time: by default an observer reads as soon as its record is complete (the
+last step acting on its fragment). It may read later via ``observe_at_step``, but never
+while a later step still acts on its fragment. A local measurement then commutes with
+every later operation, so reading early and reading at the end give the same joint
+distribution. The delay between a record and its delivery is handled by ``schedule``.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ import numpy.typing as npt
 
 from qreality.config import ExperimentConfig, ObserverConfig, QubitRef
 from qreality.information import GlobalState
-from qreality.physics import ry
+from qreality.physics import partial_trace, ry
 from qreality.physics.builder import channel_label, coupling_label
 from qreality.physics.density import apply_single_density
 from qreality.physics.gates import apply_single
@@ -54,8 +55,19 @@ def _touched_qubits(config: ExperimentConfig) -> list[tuple[str, frozenset[Qubit
     return steps
 
 
+def record_completion(config: ExperimentConfig, observer: ObserverConfig) -> int:
+    """The last step that acts on the observer's fragment (0 if none does): from then on
+    the fragment's record exists and no longer changes."""
+    fragment = set(observer.fragment)
+    touched = _touched_qubits(config)
+    return max(
+        (i for i, (_, qubits) in enumerate(touched, start=1) if fragment & qubits), default=0
+    )
+
+
 def observation_steps(config: ExperimentConfig) -> tuple[int, ...]:
-    """The step at which each observer reads its fragment (default: the final step).
+    """The step at which each observer reads its fragment: ``observe_at_step``, or by
+    default the step at which its record is complete (``record_completion``).
 
     Raises:
         ValueError: if an observer reads after the last step, or before a later step that
@@ -65,7 +77,11 @@ def observation_steps(config: ExperimentConfig) -> tuple[int, ...]:
     last = len(touched)
     steps: list[int] = []
     for observer in config.observers:
-        step = last if observer.observe_at_step is None else observer.observe_at_step
+        step = (
+            record_completion(config, observer)
+            if observer.observe_at_step is None
+            else observer.observe_at_step
+        )
         if step > last:
             raise ValueError(
                 f"observer {observer.name} reads at step {step}, but the run has only {last} steps"
@@ -75,8 +91,8 @@ def observation_steps(config: ExperimentConfig) -> tuple[int, ...]:
             if fragment & qubits:
                 raise ValueError(
                     f"observer {observer.name} reads at step {step}, but step {later} "
-                    f"({label}) still acts on its fragment; reading a fragment before it stops "
-                    "changing needs delayed-access scheduling (Experiment 4, not yet supported)"
+                    f"({label}) still acts on its fragment; read once the record is complete "
+                    "and use delivery_delay to model latency (Experiment 4)"
                 )
         steps.append(step)
     return tuple(steps)
@@ -86,19 +102,38 @@ def _flip(eps: float) -> FloatArray:
     return np.array([[1 - eps, eps], [eps, 1 - eps]], dtype=np.float64)
 
 
-def _computational_probabilities(gs: GlobalState, rotations: dict[int, float]) -> FloatArray:
-    """Diagonal of the state after rotating each measured qubit's axis onto Z."""
+def _measured_probabilities(
+    gs: GlobalState, keep: list[int], rotations: dict[int, float]
+) -> FloatArray:
+    """Computational-basis probabilities of the ``keep`` qubits (axes in ``keep`` order)
+    after rotating each measured qubit's axis onto Z.
+
+    Mixed states are reduced to the kept qubits *before* rotating, so the cost scales
+    with the observed register, not the whole system (rotations on kept qubits commute
+    with tracing out the others).
+    """
     n = gs.n_qubits
-    state = gs.state
-    for qubit, angle in rotations.items():
-        gate = ry(-angle)
-        state = (
-            apply_single(state, gate, qubit, n)
-            if gs.is_pure
-            else apply_single_density(state, gate, qubit, n)
+    if gs.is_pure:
+        psi = gs.state
+        for qubit, angle in rotations.items():
+            psi = apply_single(psi, ry(-angle), qubit, n)
+        probs = (np.abs(psi) ** 2).reshape([2] * n)
+        dropped = tuple(q for q in range(n) if q not in keep)
+        marginal = probs.sum(axis=dropped) if dropped else probs
+        order = sorted(keep)
+        tensor = np.transpose(marginal, [order.index(q) for q in keep])
+    else:
+        rho = (
+            gs.state
+            if len(keep) == n and keep == sorted(keep)
+            else partial_trace(gs.state, keep, n)
         )
-    diag = np.abs(state) ** 2 if gs.is_pure else np.diagonal(state).real
-    return np.clip(np.asarray(diag, dtype=np.float64), 0.0, None).reshape([2] * n)
+        m = len(keep)
+        for qubit, angle in rotations.items():
+            rho = apply_single_density(rho, ry(-angle), keep.index(qubit), m)
+        tensor = np.diagonal(rho).real.reshape([2] * m)
+    clipped: FloatArray = np.asarray(np.clip(tensor, 0.0, None), dtype=np.float64)
+    return clipped
 
 
 def joint_distribution(gs: GlobalState, config: ExperimentConfig) -> JointTable:
@@ -115,12 +150,8 @@ def joint_distribution(gs: GlobalState, config: ExperimentConfig) -> JointTable:
         for q in frag
         if o.basis_angle != 0.0
     }
-    probs = _computational_probabilities(gs, rotations)
     keep = list(range(n_s)) + [q for frag in fragments for q in frag]
-    dropped = tuple(q for q in range(gs.n_qubits) if q not in keep)
-    marginal = probs.sum(axis=dropped) if dropped else probs
-    order = sorted(keep)
-    marginal = np.transpose(marginal, [order.index(q) for q in keep])
+    marginal = _measured_probabilities(gs, keep, rotations)
     axis = n_s
     for observer, frag in zip(config.observers, fragments, strict=True):
         if observer.readout_error > 0.0:

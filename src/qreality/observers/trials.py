@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+import numpy.typing as npt
 
 from qreality.observers.joint import FloatArray, JointTable
 from qreality.observers.metrics import per_outcome
@@ -80,9 +81,10 @@ def sample_trials(
     n_trials: int,
     seed: int,
     delta: float,
-) -> tuple[tuple[Trial, ...], dict[str, Estimate]]:
-    """Draw ``n_trials`` joint outcomes; return the evidence log (the first
-    ``MAX_LOGGED_TRIALS`` trials) and metrics estimated from all of them."""
+) -> tuple[tuple[Trial, ...], dict[str, Estimate], npt.NDArray[np.int_]]:
+    """Draw ``n_trials`` joint outcomes. Returns the evidence log (the first
+    ``MAX_LOGGED_TRIALS`` trials), metrics estimated from all of them, and the drawn
+    flat indices into the joint table (for filter counts)."""
     rng = np.random.default_rng([seed, TRIAL_STREAM])
     flat = table.probs.ravel()
     drawn = rng.choice(flat.size, size=n_trials, p=flat / flat.sum())
@@ -108,4 +110,5 @@ def sample_trials(
     )
     values = per_outcome(gathered, truth, delta)
     means = bootstrap_means(values, seed)
-    return trials, {name: estimate(v, means[name]) for name, v in values.items()}
+    estimates = {name: estimate(v, means[name]) for name, v in values.items()}
+    return trials, estimates, np.asarray(drawn, dtype=np.int_)

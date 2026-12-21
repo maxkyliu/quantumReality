@@ -106,3 +106,48 @@ def trial_rows(result: RunResult) -> list[dict[str, object]]:
         for trial in result.observer.trials
         for obs in trial.observations
     ]
+
+
+def timeline_rows(result: RunResult) -> list[dict[str, object]]:
+    """Experiment 4: per time t, each observer's available and delivered knowledge."""
+    if result.observer is None:
+        return []
+    names = [e.observer for e in result.observer.schedule]
+    rows: list[dict[str, object]] = []
+    for p in result.observer.timeline:
+        row: dict[str, object] = {"t": p.t}
+        for i, name in enumerate(names):
+            row[f"available_{name}"] = p.available[i]
+            row[f"belief_{name}"] = p.belief[i]
+            row[f"delivered_{name}"] = p.delivered[i]
+        row.update(
+            agreement=p.agreement, knowledge=p.knowledge, informed_consensus=p.informed_consensus
+        )
+        rows.append(row)
+    return rows
+
+
+def filter_rows(result: RunResult) -> list[dict[str, object]]:
+    """Experiment 5: one row per filter, full next to conditional."""
+    if result.observer is None:
+        return []
+    rows: list[dict[str, object]] = []
+    for f in result.observer.filters:
+        row: dict[str, object] = {
+            "name": f.name,
+            "condition": f.description,
+            "selection_rate": f.selection_rate,
+            "n_selected": f.n_selected,
+            "n_excluded": f.n_excluded,
+            "full_pointer": " ".join(f"{v:.12g}" for v in f.full_pointer),
+            "conditional_pointer": None
+            if f.conditional_pointer is None
+            else " ".join(f"{v:.12g}" for v in f.conditional_pointer),
+        }
+        for metric in ("knowledge", "informed_consensus", "agreement"):
+            row[f"full_{metric}"] = None if f.full is None else getattr(f.full, metric)
+            row[f"conditional_{metric}"] = (
+                None if f.conditional is None else getattr(f.conditional, metric)
+            )
+        rows.append(row)
+    return rows

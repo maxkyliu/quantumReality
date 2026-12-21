@@ -24,9 +24,11 @@ from pydantic import (
 )
 
 from qreality.config.angles import parse_angle
+from qreality.config.filters import FilterConfig
 
 MAX_TOTAL_QUBITS = 24  # hard memory cap: a 2^24 statevector is 256 MiB of complex128
 ALLOWED_DELTAS: tuple[float, ...] = (0.01, 0.05, 0.1, 0.2)
+MAX_DELIVERY_DELAY = 1000  # classical latency, in steps
 MAX_TRIALS = 50_000  # observer trials per run; bootstrap memory grows with this
 PROBABILITY_SUM_TOL = 1e-9
 
@@ -160,6 +162,7 @@ class ObserverConfig(_Frozen):
     basis_angle: BlochAngle = 0.0
     readout_error: float = Field(default=0.0, ge=0.0, le=0.5)
     observe_at_step: StrictInt | None = Field(default=None, ge=0)
+    delivery_delay: StrictInt = Field(default=0, ge=0, le=MAX_DELIVERY_DELAY)
     prior: tuple[Probability, ...] | None = None
     inference: Literal["bayes"] = "bayes"
 
@@ -204,6 +207,7 @@ class ExperimentConfig(_Frozen):
     interaction: InteractionConfig = InteractionConfig()
     noise: NoiseConfig = NoiseConfig()
     observers: tuple[ObserverConfig, ...] = ()
+    filters: tuple[FilterConfig, ...] = ()
     analysis: AnalysisConfig = AnalysisConfig()
 
     @property
@@ -254,7 +258,28 @@ class ExperimentConfig(_Frozen):
             for ref in channel.qubits:
                 self._check_exists(ref)
         self._check_observers()
+        self._check_filters()
         return self
+
+    def _check_filters(self) -> None:
+        names = [f.name for f in self.filters]
+        if len(set(names)) != len(names):
+            raise ValueError("filter names must be unique")
+        observers = {o.name: o for o in self.observers}
+        n_values = 2**self.system.n_qubits
+        for f in self.filters:
+            if f.observer not in observers:
+                raise ValueError(f"filter {f.name}: unknown observer {f.observer!r}")
+            width = len(observers[f.observer].fragment)
+            if f.kind == "record" and isinstance(f.value, str) and len(f.value) != width:
+                raise ValueError(
+                    f"filter {f.name}: observer {f.observer} records {width} bits, got {f.value!r}"
+                )
+            if f.kind == "map" and isinstance(f.value, int) and f.value >= n_values:
+                raise ValueError(
+                    f"filter {f.name}: pointer value {f.value} does not exist "
+                    f"({n_values} values for {self.system.n_qubits} system qubit(s))"
+                )
 
     def _check_observers(self) -> None:
         names = [o.name for o in self.observers]

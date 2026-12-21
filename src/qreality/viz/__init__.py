@@ -3,6 +3,7 @@
 from qreality.viz.consensus import plot_consensus_stages, plot_consensus_sweep
 from qreality.viz.decoherence import ORDINAL_BLUES, check_plottable, plot_sweep
 from qreality.viz.information import plot_information_profiles, series_label
+from qreality.viz.timeline import plot_timeline
 
 __all__ = [
     "ORDINAL_BLUES",
@@ -11,5 +12,6 @@ __all__ = [
     "plot_consensus_sweep",
     "plot_information_profiles",
     "plot_sweep",
+    "plot_timeline",
     "series_label",
 ]

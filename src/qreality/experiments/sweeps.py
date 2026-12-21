@@ -133,7 +133,7 @@ def run_sweep(spec: SweepSpec) -> SweepResult:
     profiles: list[InformationProfile | None] = []
     for point in spec.points():
         config = spec.config_at(point)
-        result = run_experiment(config)
+        result = run_experiment(config, analyse_timeline=False)
         final = result.physical.final.system
         records = result.records
         observer = result.observer

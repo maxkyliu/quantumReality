@@ -1,6 +1,7 @@
 """Layer 0: experiment configuration schema, I/O and UI limits."""
 
 from qreality.config.angles import parse_angle
+from qreality.config.filters import FilterConfig
 from qreality.config.io import config_hash, dump_config, load_config
 from qreality.config.schema import (
     ALLOWED_DELTAS,
@@ -27,6 +28,7 @@ __all__ = [
     "Coupling",
     "EnvironmentConfig",
     "ExperimentConfig",
+    "FilterConfig",
     "InteractionConfig",
     "NoiseConfig",
     "ObserverConfig",

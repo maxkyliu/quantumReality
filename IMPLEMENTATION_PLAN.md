@@ -203,10 +203,10 @@ Each phase works test-first, red then green then refactor, with at least 80% cov
 - [x] Likelihoods from ρ_F\|x (decision D5), Bayesian posterior, and an evidence log that records which records were used and when.
 - [x] Agreement: the headline score 1 − mean pairwise TV, mean pairwise JSD as the secondary metric, the knowledge measures K and C\*, and the MAP agreement rate. Exact expectations are used where the joint distribution can be enumerated; otherwise bootstrap confidence intervals over trials.
 - [x] Experiment 8, Observer Consensus Formation (§11), including its staged-spreading circuit builder.
-- [ ] `schedule.py`: record creation time t_rec and delivery time t_rec + delay (Experiment 4). The belief timeline is plotted against both.
-- [ ] `filtering.py`: post-selection with selection rate and conditional against full distributions (Experiment 5).
-- [ ] Experiment 3 (observer access) ✅, Experiment 4 (delayed access), Experiment 5 (filtering).
-- [~] **Negative-control tests (proposal §12):**
+- [x] `schedule.py`: record creation time t_rec and delivery time t_rec + delay (Experiment 4). The belief timeline is plotted against both.
+- [x] `filtering.py`: post-selection with selection rate and conditional against full distributions (Experiment 5).
+- [x] Experiment 3 (observer access), Experiment 4 (delayed access), Experiment 5 (filtering).
+- [x] **Negative-control tests (proposal §12):**
   - An observer with no fragments, or with uncorrelated ones, keeps posterior = prior, whatever other observers learn.
   - An X-basis observer on CNOT records gets a uniform posterior.
   - Every filter reports how many runs it excluded.
@@ -224,6 +224,14 @@ Each phase works test-first, red then green then refactor, with at least 80% cov
   - **New CLI and data:** `qreality consensus`; `run` now writes `observers.csv` and `trials.csv`; sweeps can address list elements such as `observers.0.basis_angle`.
   - **Sprint 5:** `schedule.py` with Experiment 4, and `filtering.py` with Experiment 5 and its excluded-run control.
   - **Observation-time rule:** `observe_at_step` is accepted only when the fragment stops changing by then. Reading earlier needs scheduling.
+- **Status, 21 Dec 2026 (sprint 5): Phase 3 complete.** The exit criterion is met:
+  - The binomial posterior oracle passes.
+  - Every negative control passes, including "every filter reports how many runs it excluded".
+  - Experiments 3–5 produce byte-identical CSVs on reruns with fixed seeds.
+  - **Experiment 4.** Each observer's record time (when its fragment stops changing) is kept apart from its delivery time (plus `delivery_delay`). With delays of 0, 2 and 4 steps, the delivered-belief timeline reproduces the Experiment 8 stage sequence from latency alone, while the physics is unchanged. `run --plot` draws the timeline.
+  - **Experiment 5.** Declared filters (`record`, `map`, `confident`) report the exact selection rate, kept and excluded trials, and full against conditional distributions. In `exp5_filtering.yaml`, "B says 1" moves P(x) from 0.5/0.5 to 0/1 at a selection rate of 0.375, with the process unchanged.
+  - **Change of default.** Observers now read when their record is complete, not at the final step. This is physically identical under the commutation rule.
+  - **CI fix.** CI type-checked against newer numpy stubs on Python 3.11. The affected lines are now typed robustly and checked locally under 3.11.
 
 ### Phase 4: Visual research UI (2–3 weeks) → D4
 - [ ] The Streamlit app reads only from `RunResult`, with no physics inside the UI.

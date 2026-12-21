@@ -1,0 +1,19 @@
+# Experiment 4: delayed access (proposal §9).
+# Ideal records copied into six environment qubits, one CRy(pi) per step. Each observer's
+# record exists once its two qubits are coupled (steps 2, 4, 6), but reaches the observer
+# only after a classical delivery delay (0, 2 and 4 steps). The physics never waits:
+# beliefs change at delivery, and the stage sequence of Experiment 8 appears from
+# latency alone. Run with --plot for the timeline.
+name: exp4_delayed_access
+description: Record time against delivery time; beliefs and group consensus follow delivery, not the physics.
+idealisation: ideal
+seed: 20261221
+n_trials: 1000
+system: {n_qubits: 1, initial_state: plus}
+environment: {n_qubits: 6, initial_state: zero}
+interaction: {uniform_theta: pi}
+observers:
+  - {name: A, fragment: [E0, E1], delivery_delay: 0}
+  - {name: B, fragment: [E2, E3], delivery_delay: 2}
+  - {name: C, fragment: [E4, E5], delivery_delay: 4}
+analysis: {delta: 0.1}

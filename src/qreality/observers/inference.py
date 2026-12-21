@@ -43,3 +43,13 @@ def posterior_table(prior: FloatArray, likelihood: FloatArray) -> FloatArray:
         norm > ZERO_TOL, weighted / np.where(norm > ZERO_TOL, norm, 1.0), prior[:, None]
     )
     return np.ascontiguousarray(post.T)
+
+
+def expected_posterior_on_truth(joint: FloatArray, post: FloatArray) -> float:
+    """E[P(x | d)] under the joint (x, d) distribution; ``post`` is (records, values)."""
+    return float((joint * post.T).sum())
+
+
+def prior_posteriors(prior: FloatArray, n_records: int) -> FloatArray:
+    """The posterior table of an observer that has not received its record yet."""
+    return np.tile(prior, (n_records, 1))

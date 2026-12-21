@@ -306,3 +306,42 @@ def test_end_labels_are_spread_apart_in_input_order() -> None:
     assert placed[2] == pytest.approx(0.2)
     assert abs(placed[0] - placed[1]) >= LABEL_GAP - 1e-12
     assert max(placed[:2]) == pytest.approx(1.0)
+
+
+@pytest.mark.unit
+class TestSprint5Outputs:
+    def test_run_writes_timeline_filters_and_plot(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        out = tmp_path / "r"
+        args = ["run", str(LIBRARY / "exp5_filtering.yaml"), "--out", str(out), "--plot"]
+        assert main(args) == 0
+        printed = capsys.readouterr().out
+        assert "selection rate" in printed
+        assert "excluded" in printed
+        assert (out / "filters.csv").read_text().startswith("name,")
+        assert (out / "timeline.csv").read_text().startswith("t,")
+        assert (out / "timeline.png").exists()
+
+    def test_experiments_3_to_5_reproduce_with_fixed_seeds(self, tmp_path: Path) -> None:
+        for name in ("exp4_delayed_access.yaml", "exp5_filtering.yaml"):
+            a, b = tmp_path / f"{name}-a", tmp_path / f"{name}-b"
+            main(["run", str(LIBRARY / name), "--out", str(a)])
+            main(["run", str(LIBRARY / name), "--out", str(b)])
+            tables = sorted(p.name for p in a.glob("*.csv"))
+            assert {"trials.csv", "timeline.csv"} <= set(tables)
+            for table in tables:
+                assert (a / table).read_text() == (b / table).read_text()
+        spec = LIBRARY / "sweeps" / "exp3_observer_access.yaml"
+        main(["sweep", str(spec), "--out", str(tmp_path / "s1")])
+        main(["sweep", str(spec), "--out", str(tmp_path / "s2")])
+        first = (tmp_path / "s1" / "sweep.csv").read_text()
+        assert first == (tmp_path / "s2" / "sweep.csv").read_text()
+
+    def test_plot_without_observers_is_rejected_clearly(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        bare = tmp_path / "bare.yaml"
+        bare.write_text("name: b\nseed: 0\nenvironment: {n_qubits: 2}\n")
+        assert main(["run", str(bare), "--out", str(tmp_path / "o"), "--plot"]) == 2
+        assert "observers" in capsys.readouterr().err

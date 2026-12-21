@@ -8,9 +8,16 @@ import numpy as np
 
 from qreality.config import ExperimentConfig
 from qreality.information import GlobalState, global_state
+from qreality.observers.filtering import FilterReport, filter_reports
 from qreality.observers.inference import likelihoods, observer_marginal, posterior_table
 from qreality.observers.joint import FloatArray, JointTable, joint_distribution, observation_steps
-from qreality.observers.metrics import ConsensusMetrics, expectation, knows, per_outcome
+from qreality.observers.metrics import ConsensusMetrics, exact_metrics, knows
+from qreality.observers.schedule import (
+    ScheduleEntry,
+    TimelinePoint,
+    build_timeline,
+    schedule_entries,
+)
 from qreality.observers.trials import Estimate, Trial, sample_trials
 
 # Above this many joint outcomes, metrics are estimated from trials only.
@@ -43,15 +50,9 @@ class ObserverSection:
     sampled: dict[str, Estimate]
     observers: tuple[ObserverSummary, ...]
     trials: tuple[Trial, ...]
-
-
-def _exact(table: JointTable, posts: list[FloatArray], delta: float) -> ConsensusMetrics:
-    flat = table.probs.ravel()
-    support = np.flatnonzero(flat)
-    coords = np.unravel_index(support, table.probs.shape)
-    gathered = [post[coords[o + 1]] for o, post in enumerate(posts)]
-    values = per_outcome(gathered, np.asarray(coords[0]), delta)
-    return expectation(values, flat[support])
+    schedule: tuple[ScheduleEntry, ...] = ()
+    timeline: tuple[TimelinePoint, ...] = ()  # empty unless per-step availability was given
+    filters: tuple[FilterReport, ...] = ()
 
 
 def _summary(
@@ -79,11 +80,15 @@ def _summary(
 
 
 def observer_section(
-    config: ExperimentConfig, state: GlobalState | None = None
+    config: ExperimentConfig,
+    state: GlobalState | None = None,
+    availability: list[tuple[float, ...]] | None = None,
 ) -> ObserverSection | None:
     """Observer inference on the final state (or ``state``); None without observers.
 
-    Never modifies the physical state: every operation returns new arrays.
+    ``availability[s]`` (from ``schedule.available_knowledge`` after each step s) adds the
+    delayed-access timeline. Never modifies the physical state: every operation returns
+    new arrays.
     """
     if not config.observers:
         return None
@@ -96,8 +101,15 @@ def observer_section(
     ]
     delta = config.analysis.delta
     size = int(table.probs.size)
-    exact = _exact(table, posts, delta) if size <= MAX_EXACT_OUTCOMES else None
-    trials, sampled = sample_trials(table, posts, steps, config.n_trials, config.seed, delta)
+    enumerable = size <= MAX_EXACT_OUTCOMES
+    exact = exact_metrics(table, posts, delta) if enumerable else None
+    trials, sampled, drawn = sample_trials(table, posts, steps, config.n_trials, config.seed, delta)
+    schedule = schedule_entries(config, steps)
+    timeline = (
+        ()
+        if availability is None
+        else build_timeline(config, table, posts, schedule, availability, enumerable)
+    )
     return ObserverSection(
         delta=delta,
         n_trials=config.n_trials,
@@ -106,4 +118,7 @@ def observer_section(
         sampled=sampled,
         observers=tuple(_summary(config, table, i, post, steps[i]) for i, post in enumerate(posts)),
         trials=trials,
+        schedule=schedule,
+        timeline=timeline,
+        filters=filter_reports(config, table, posts, drawn, enumerable),
     )

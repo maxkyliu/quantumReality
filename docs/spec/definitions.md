@@ -134,3 +134,31 @@ Code: `src/qreality/observers/`. Experiment 8 is in `experiments/consensus.py`.
   - Joint-table entries below 1e-13 are floating-point residue and are set to 0, so an impossible x cannot gain a likelihood from roundoff.
   - MAP sets include ties within 1e-12.
   - Experiment 8 is limited to 20 qubits, so its stage metrics stay exact.
+
+## 8. Delayed access and filtering (Experiments 4 and 5)
+
+Code: `observers/schedule.py`, `observers/filtering.py`, `config/filters.py`.
+
+- **Record time.** An observer reads its fragment at its record time. By default this is the last step that acts on the fragment (0 if no step does). `observe_at_step` can move it later, but never before a later step that still acts on the fragment. From the record time on, the record exists and no longer changes.
+- **Delivery time.** The delivery time is the record time plus `delivery_delay`, a classical latency measured in steps (at most 1000). The quantum state does not wait for delivery. Only the observer's knowledge does.
+- **Timeline.** The timeline runs over t = 0 … max(last physical step, last delivery). Physical steps advance with t, and after the last one the state stays fixed. At each t:
+  - **available_o(t):** the K that observer o would have if it read its fragment in the state after step min(t, last). The pointer value is measured at the same time, using o's own prior. This is what the physics offers.
+  - **belief_o(t):** E[P_o(x | d_o)] once the record has been delivered. Before that it is E[prior_o(x)] = Σ_x P(x) prior_o(x), so the observer holds its prior.
+  - **Group agreement, K and C\*:** computed exactly from the joint table, using each delivered observer's posterior and each undelivered observer's prior. When the table is too large to enumerate, these are None.
+- **Filters.** A filter declares one condition on one observer:
+  - `record`: the record equals a given bit string, in fragment order;
+  - `map`: a given pointer value is in the observer's MAP set (ties within 1e-12 count);
+  - `confident`: the observer's largest posterior is at least 1 − δ.
+
+  Each filter reports:
+  - the exact selection rate P(selected);
+  - the kept and excluded counts over the run's trials (the excluded count is the proposal's negative control);
+  - the full against the conditional pointer distribution;
+  - the full against the conditional agreement, K and C\*. The conditional values are None when nothing is selected.
+- **What filters leave unchanged.** A filter only selects. The physical state and every unfiltered result (exact metrics, trials, timeline) are identical with and without filters, and tests check this. When a conditional distribution differs from the full one, that is a selection effect, not a change in the process.
+- **Two different truths in the timeline.**
+  - `available` is K about the pointer value *at time t*, read from the fragment at t.
+  - `belief` and the group measures are about the *final* pointer value, the same truth the trials use.
+
+  The two differ when something acts on S after a record is complete. For example, amplitude damping on S makes `available` read 1 at the record time while the delivered belief stays below 1. That gap is real: the record is accurate about S as it was, not as it ends up. A fragment that no step ever touches has record time 0. Its record exists from the start but carries no information.
+- **Cost.** Sweeps and Experiment 8 skip the timeline (`analyse_timeline=False`), because it costs one joint table per observer per step.

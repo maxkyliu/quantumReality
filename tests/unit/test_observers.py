@@ -238,14 +238,23 @@ class TestMetricsAndTrials:
         obs = section.trials[0].observations[1]
         assert obs.observer == "B"
         assert obs.qubits == ("E2", "E3")
-        assert obs.step == 6
+        assert obs.step == 4  # B's record is complete after step 4
         assert obs.record in {"00", "11"}
 
 
 @pytest.mark.unit
 class TestObservationTime:
-    def test_default_is_the_final_step(self) -> None:
-        assert observation_steps(cfg(three())) == (6, 6, 6)
+    def test_default_is_when_the_record_is_complete(self) -> None:
+        # E0,E1 are coupled at steps 1-2, E2,E3 at 3-4, E4,E5 at 5-6
+        assert observation_steps(cfg(three())) == (2, 4, 6)
+
+    def test_untouched_fragment_is_read_at_the_start(self) -> None:
+        config = cfg(
+            [{"name": "A", "fragment": ["E2"]}],
+            environment={"n_qubits": 3},
+            interaction={"couplings": [{"control": "S0", "target": "E0", "theta": "pi"}]},
+        )
+        assert observation_steps(config) == (0,)
 
     def test_reading_after_the_fragment_stops_changing_is_allowed(self) -> None:
         observers = three()

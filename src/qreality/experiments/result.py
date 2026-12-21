@@ -14,9 +14,12 @@ from qreality.information import InformationProfile, ProfileRow, RecordsSection
 from qreality.observers import (
     ConsensusMetrics,
     Estimate,
+    FilterReport,
     Observation,
     ObserverSection,
     ObserverSummary,
+    ScheduleEntry,
+    TimelinePoint,
     Trial,
 )
 
@@ -152,6 +155,38 @@ def _observer_from_dict(data: dict[str, Any] | None) -> ObserverSection | None:
             )
             for t in data["trials"]
         ),
+        schedule=tuple(ScheduleEntry(**e) for e in data.get("schedule", [])),
+        timeline=tuple(
+            TimelinePoint(
+                t=p["t"],
+                available=tuple(p["available"]),
+                delivered=tuple(p["delivered"]),
+                belief=tuple(p["belief"]),
+                agreement=p["agreement"],
+                knowledge=p["knowledge"],
+                informed_consensus=p["informed_consensus"],
+            )
+            for p in data.get("timeline", [])
+        ),
+        filters=tuple(_filter_from_dict(f) for f in data.get("filters", [])),
+    )
+
+
+def _filter_from_dict(data: dict[str, Any]) -> FilterReport:
+    def metrics(value: dict[str, Any] | None) -> ConsensusMetrics | None:
+        return None if value is None else ConsensusMetrics(**value)
+
+    conditional_pointer = data["conditional_pointer"]
+    return FilterReport(
+        **{
+            **data,
+            "full_pointer": tuple(data["full_pointer"]),
+            "conditional_pointer": None
+            if conditional_pointer is None
+            else tuple(conditional_pointer),
+            "full": metrics(data["full"]),
+            "conditional": metrics(data["conditional"]),
+        }
     )
 
 

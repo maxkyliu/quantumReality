@@ -23,7 +23,7 @@ from qreality.information import (
     records_section,
     von_neumann_entropy,
 )
-from qreality.observers import observer_section
+from qreality.observers import available_knowledge, observer_section
 from qreality.physics import Step, evolve, partial_trace, reduced_density_matrix
 from qreality.physics._types import ComplexArray
 
@@ -65,29 +65,45 @@ def system_metrics(rho_s: ComplexArray) -> SystemMetrics:
     )
 
 
+def _global(step: Step, config: ExperimentConfig) -> GlobalState:
+    return GlobalState(
+        state=step.state,
+        is_pure=step.representation == "statevector",
+        n_system=config.system.n_qubits,
+        n_env=config.environment.n_qubits,
+    )
+
+
 def run_experiment(
-    config: ExperimentConfig, analyse_records: bool = True, analyse_observers: bool = True
+    config: ExperimentConfig,
+    analyse_records: bool = True,
+    analyse_observers: bool = True,
+    analyse_timeline: bool = True,
 ) -> RunResult:
     """Evolve ``config``, record system metrics after every operation, then (optionally)
     analyse the environmental records and the observers of the final state."""
     records: list[StepRecord] = []
+    availability: list[tuple[float, ...]] = []
+    # the delayed-access timeline costs one joint table per observer per step
+    track = analyse_observers and analyse_timeline and bool(config.observers)
     last: Step | None = None
     for step in evolve(config):
         last = step
         records.append(
             StepRecord(step.index, step.label, system_metrics(system_density(step, config)))
         )
+        if track:
+            availability.append(available_knowledge(_global(step, config), config))
     assert last is not None  # evolve always yields the initial state
-    final = GlobalState(
-        state=last.state,
-        is_pure=last.representation == "statevector",
-        n_system=config.system.n_qubits,
-        n_env=config.environment.n_qubits,
-    )
+    final = _global(last, config)
     return RunResult(
         config=config,
         provenance=provenance(config),
         physical=PhysicalSection(last.representation, tuple(records)),
         records=records_section(config, state=final) if analyse_records else None,
-        observer=observer_section(config, state=final) if analyse_observers else None,
+        observer=(
+            observer_section(config, state=final, availability=availability if track else None)
+            if analyse_observers
+            else None
+        ),
     )

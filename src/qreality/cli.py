@@ -29,7 +29,9 @@ from qreality.experiments import (
 )
 from qreality.experiments.runner import package_version
 from qreality.export import (
+    filter_rows,
     observer_rows,
+    timeline_rows,
     trial_rows,
     write_profile_csv,
     write_result_json,
@@ -76,6 +78,9 @@ def _parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="run one experiment config (YAML or JSON)")
     run.add_argument("config", type=Path)
     run.add_argument("--out", type=Path, default=Path("results"), help="output folder")
+    run.add_argument(
+        "--plot", action="store_true", help="also write the observer timeline (needs observers)"
+    )
 
     sweep = sub.add_parser("sweep", help="run a parameter sweep spec (YAML)")
     sweep.add_argument("spec", type=Path)
@@ -93,8 +98,12 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _run(config_path: Path, out: Path) -> None:
-    result = run_experiment(load_config(config_path))
+def _run(config_path: Path, out: Path, plot: bool) -> None:
+    config = load_config(config_path)
+    if plot and not config.observers:
+        raise ValueError("--plot draws the observer timeline; this config has no observers")
+    plotter = _load_plotter() if plot else None
+    result = run_experiment(config)
     with _Staging(out) as stage:
         write_result_json(result, stage / "result.json")
         write_steps_csv(result, stage / "steps.csv")
@@ -105,14 +114,21 @@ def _run(config_path: Path, out: Path) -> None:
         if result.observer is not None:
             write_rows_csv(observer_rows(result), stage / "observers.csv")
             write_rows_csv(trial_rows(result), stage / "trials.csv")
-            written += ["observers.csv", "trials.csv"]
+            write_rows_csv(timeline_rows(result), stage / "timeline.csv")
+            written += ["observers.csv", "trials.csv", "timeline.csv"]
+            if result.observer.filters:
+                write_rows_csv(filter_rows(result), stage / "filters.csv")
+                written.append("filters.csv")
+            if plotter is not None:
+                plotter.plot_timeline(result.observer, stage / "timeline")
+                written += ["timeline.png", "timeline.svg"]
     final = result.physical.final.system
     coherence = "n/a" if final.pointer_coherence is None else f"{final.pointer_coherence:.6f}"
     sys.stdout.write(
         f"{result.config.name}: {len(result.physical.steps)} steps "
         f"({result.physical.representation}); final purity {final.purity:.6f}, "
         f"entropy {final.entropy:.6f} bits, |rho01| {coherence}\n"
-        f"{_redundancy_line(result)}{_observer_line(result)}"
+        f"{_redundancy_line(result)}{_observer_line(result)}{_filter_lines(result)}"
         f"config hash {result.provenance.config_hash}\nwrote {out}/: {', '.join(written)}\n"
     )
 
@@ -141,6 +157,26 @@ def _observer_line(result: RunResult) -> str:
     shown = ", ".join(f"{k} = {v:.3g}" for k, v in values.items() if v is not None)
     statuses = ", ".join(f"{o.name}: {o.status}" for o in section.observers)
     return f"observers ({source}): {shown}\n  {statuses}\n"
+
+
+def _filter_lines(result: RunResult) -> str:
+    if result.observer is None:
+        return ""
+    lines = []
+    for f in result.observer.filters:
+        shift = (
+            "nothing selected"
+            if f.conditional_pointer is None
+            else "P(x) "
+            + "/".join(f"{v:.3g}" for v in f.full_pointer)
+            + " -> "
+            + "/".join(f"{v:.3g}" for v in f.conditional_pointer)
+        )
+        lines.append(
+            f"filter {f.name!r} ({f.description}): selection rate {f.selection_rate:.3g}, "
+            f"kept {f.n_selected}, excluded {f.n_excluded} trials; {shift}\n"
+        )
+    return "".join(lines)
 
 
 def _consensus(spec_path: Path, out: Path, plot: bool) -> None:
@@ -232,7 +268,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         if args.command == "run":
-            _run(args.config, args.out)
+            _run(args.config, args.out, args.plot)
         elif args.command == "sweep":
             _sweep(args.spec, args.out, args.plot)
         else:

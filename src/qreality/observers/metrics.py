@@ -20,8 +20,9 @@ import itertools
 from dataclasses import dataclass
 
 import numpy as np
+import numpy.typing as npt
 
-from qreality.observers.joint import FloatArray
+from qreality.observers.joint import FloatArray, JointTable
 
 KNOW_TOL = 1e-12
 MAP_TIE_TOL = 1e-12
@@ -74,10 +75,11 @@ def per_outcome(posts: list[FloatArray], truth: np.ndarray, delta: float) -> dic
         # MAP sets: every value within MAP_TIE_TOL of the maximum; observers agree when
         # their sets share a value (so a rounding-level tie never decides agreement)
         near_max = [p >= p.max(axis=1, keepdims=True) - MAP_TIE_TOL for p in posts]
-        shared = np.stack(near_max).all(axis=0).any(axis=1)
-        values["agreement"] = 1.0 - np.asarray(tv, dtype=np.float64)
-        values["jsd"] = np.clip(np.asarray(jsd, dtype=np.float64), 0.0, 1.0)
-        values["map_agreement"] = shared.astype(np.float64)
+        common: npt.NDArray[np.bool_] = np.all(np.stack(near_max), axis=0)
+        shared: npt.NDArray[np.bool_] = np.any(common, axis=1)
+        values["agreement"] = np.asarray(1.0 - np.asarray(tv), dtype=np.float64)
+        values["jsd"] = np.asarray(np.clip(np.asarray(jsd), 0.0, 1.0), dtype=np.float64)
+        values["map_agreement"] = np.asarray(shared, dtype=np.float64)
     return values
 
 
@@ -96,3 +98,23 @@ def expectation(values: dict[str, FloatArray], weights: FloatArray) -> Consensus
         knowing_fraction=required("knowing_fraction"),
         map_agreement=mean("map_agreement"),
     )
+
+
+def exact_metrics(
+    table: JointTable,
+    posts: list[FloatArray],
+    delta: float,
+    mask: npt.NDArray[np.bool_] | None = None,
+) -> ConsensusMetrics | None:
+    """Expectations over the joint table, optionally restricted to ``mask`` (renormalised).
+    None if the mask selects nothing."""
+    flat = table.probs.ravel()
+    keep = flat > 0 if mask is None else (flat > 0) & mask.ravel()
+    support = np.flatnonzero(keep)
+    total = float(flat[support].sum())
+    if total <= 0.0:
+        return None
+    coords = np.unravel_index(support, table.probs.shape)
+    gathered = [post[coords[o + 1]] for o, post in enumerate(posts)]
+    values = per_outcome(gathered, np.asarray(coords[0]), delta)
+    return expectation(values, flat[support] / total)
