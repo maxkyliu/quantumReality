@@ -13,3 +13,4 @@ results/
 .hypothesis/
 *.docx
 .claude/
+.agents/
