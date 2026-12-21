@@ -17,7 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 plot = ["matplotlib>=3.8"]
-ui = ["streamlit>=1.35", "plotly>=5.20", "matplotlib>=3.8"]
+ui = ["streamlit>=1.50", "plotly>=5.20", "matplotlib>=3.8"]
 qiskit = ["qiskit>=1.2", "qiskit-aer>=0.15"]
 dev = [
     "pytest>=8.0",
@@ -52,7 +52,7 @@ plugins = ["pydantic.mypy"]
 files = ["src/qreality"]
 
 [[tool.mypy.overrides]]
-module = ["matplotlib", "matplotlib.*"]
+module = ["matplotlib", "matplotlib.*", "plotly", "plotly.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -61,6 +61,7 @@ addopts = "-ra --strict-markers --cov=qreality --cov-report=term-missing --cov-f
 markers = [
     "analytic: closed-form reference results (test oracle)",
     "unit: single-module tests",
+    "e2e: Streamlit app end-to-end (AppTest)",
 ]
 
 [tool.coverage.run]

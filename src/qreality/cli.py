@@ -4,10 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
-import os
+import subprocess
 import sys
-import tempfile
 from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
@@ -29,45 +29,14 @@ from qreality.experiments import (
 )
 from qreality.experiments.runner import package_version
 from qreality.export import (
-    filter_rows,
-    observer_rows,
-    timeline_rows,
-    trial_rows,
-    write_profile_csv,
-    write_result_json,
+    staging,
     write_rows_csv,
-    write_steps_csv,
+    write_run_bundle,
 )
 
 EXIT_OK = 0
 EXIT_USER_ERROR = 2
 PLOT_HINT = "plotting needs matplotlib: install the extra with  uv pip install -e '.[plot]'"
-
-
-class _Staging:
-    """Write outputs into a hidden temp folder, then move them into ``out`` only if all succeed.
-
-    A failure part-way leaves ``out`` exactly as it was.
-    """
-
-    def __init__(self, out: Path) -> None:
-        self.out = out
-
-    def __enter__(self) -> Path:
-        self._created = not self.out.exists()
-        self.out.mkdir(parents=True, exist_ok=True)
-        self._tmp = tempfile.TemporaryDirectory(dir=self.out, prefix=".staging-")
-        return Path(self._tmp.name)
-
-    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
-        try:
-            if exc_type is None:
-                for item in Path(self._tmp.name).iterdir():
-                    os.replace(item, self.out / item.name)
-        finally:
-            self._tmp.cleanup()
-            if exc_type is not None and self._created and not any(self.out.iterdir()):
-                self.out.rmdir()
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -95,7 +64,40 @@ def _parser() -> argparse.ArgumentParser:
     consensus.add_argument(
         "--plot", action="store_true", help="also write consensus.png and consensus.svg"
     )
+    ui = sub.add_parser("ui", help="open the visual research interface (needs the ui extra)")
+    ui.add_argument("--port", type=int, default=8501, help="local port (default 8501)")
     return parser
+
+
+UI_HINT = 'the UI needs the ui extra: pip install -e ".[ui]"'
+
+
+def _ui_command(port: int) -> list[str]:
+    """The streamlit command for the app, bound to localhost only."""
+    if importlib.util.find_spec("streamlit") is None:
+        raise ImportError(UI_HINT)
+    app = Path(__file__).parent / "ui" / "app.py"
+    return [
+        sys.executable,
+        "-m",
+        "streamlit",
+        "run",
+        str(app),
+        "--theme.base",
+        "light",
+        "--client.toolbarMode",
+        "minimal",
+        "--browser.gatherUsageStats",
+        "false",
+        "--server.address",
+        "127.0.0.1",
+        "--server.port",
+        str(port),
+    ]
+
+
+def _ui(port: int) -> None:  # pragma: no cover - starts a long-running server
+    subprocess.run(_ui_command(port), check=False)
 
 
 def _run(config_path: Path, out: Path, plot: bool) -> None:
@@ -104,24 +106,11 @@ def _run(config_path: Path, out: Path, plot: bool) -> None:
         raise ValueError("--plot draws the observer timeline; this config has no observers")
     plotter = _load_plotter() if plot else None
     result = run_experiment(config)
-    with _Staging(out) as stage:
-        write_result_json(result, stage / "result.json")
-        write_steps_csv(result, stage / "steps.csv")
-        written = ["result.json", "steps.csv"]
-        if result.records is not None:
-            write_profile_csv(result, stage / "records.csv")
-            written.append("records.csv")
-        if result.observer is not None:
-            write_rows_csv(observer_rows(result), stage / "observers.csv")
-            write_rows_csv(trial_rows(result), stage / "trials.csv")
-            write_rows_csv(timeline_rows(result), stage / "timeline.csv")
-            written += ["observers.csv", "trials.csv", "timeline.csv"]
-            if result.observer.filters:
-                write_rows_csv(filter_rows(result), stage / "filters.csv")
-                written.append("filters.csv")
-            if plotter is not None:
-                plotter.plot_timeline(result.observer, stage / "timeline")
-                written += ["timeline.png", "timeline.svg"]
+    with staging(out) as stage:
+        written = [p.name for p in write_run_bundle(result, stage)]
+        if plotter is not None and result.observer is not None:
+            plotter.plot_timeline(result.observer, stage / "timeline")
+            written += ["timeline.png", "timeline.svg"]
     final = result.physical.final.system
     coherence = "n/a" if final.pointer_coherence is None else f"{final.pointer_coherence:.6f}"
     sys.stdout.write(
@@ -185,7 +174,7 @@ def _consensus(spec_path: Path, out: Path, plot: bool) -> None:
     result = run_consensus(params)
     table = consensus_markdown(result)
     written = ["consensus.csv", "consensus.json", "consensus.md"]
-    with _Staging(out) as stage:
+    with staging(out) as stage:
         write_rows_csv(stage_rows(result), stage / "consensus.csv")
         payload = {"params": params.model_dump(mode="json"), "rows": stage_rows(result)}
         (stage / "consensus.json").write_text(
@@ -235,7 +224,7 @@ def _sweep(spec_path: Path, out: Path, plot: bool) -> None:
         "profiles": [None if p is None else asdict(p) for p in result.profiles],
     }
     written = ["sweep.csv", "sweep.json"]
-    with _Staging(out) as stage:
+    with staging(out) as stage:
         write_rows_csv(result.rows, stage / "sweep.csv")
         (stage / "sweep.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         if plotter is not None:
@@ -271,6 +260,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             _run(args.config, args.out, args.plot)
         elif args.command == "sweep":
             _sweep(args.spec, args.out, args.plot)
+        elif args.command == "ui":
+            _ui(args.port)
         else:
             _consensus(args.spec, args.out, args.plot)
     except (ValidationError, ValueError, OSError, yaml.YAMLError, ImportError) as exc:

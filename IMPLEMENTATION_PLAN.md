@@ -234,20 +234,22 @@ Each phase works test-first, red then green then refactor, with at least 80% cov
   - **CI fix.** CI type-checked against newer numpy stubs on Python 3.11. The affected lines are now typed robustly and checked locally under 3.11.
 
 ### Phase 4: Visual research UI (2–3 weeks) → D4
-- [ ] The Streamlit app reads only from `RunResult`, with no physics inside the UI.
-- [ ] Pages:
-  - **Builder**: forms generated from the Pydantic schema, plus YAML import and export.
-  - **Run**: seed, step-through or run-all, progress.
-  - **Physical**: density-matrix heat map, Bloch vector, γ, \|ρ₀₁\|, H.
-  - **Records**: I and χ against fragment size, redundancy.
-  - **Observers**: posteriors, evidence log, agreement.
-  - **Export**.
-  - **Explain** (FR-11): equations and interpretation for each chart.
-- [ ] A visible layer badge on every panel ("Physical model", "Environmental records", "Observer inference"), with idealised and noisy models labelled.
-- [ ] Load the four ready-made scenarios (the three MVP scenarios plus Experiment 8, Consensus Formation) with one click. Add a **Consensus** page showing the stage table, agreement and K together, and C* plotted against R₀.₁.
-- [ ] Reproducibility report: config, hash, seed, versions, metrics, and figures as Markdown/HTML.
-- [ ] E2E smoke test with Streamlit `AppTest`: load each scenario, run it, check the key metrics and that the export file exists.
-- **Exit:** the proposal's §15 success statement can be demonstrated: change θ, N, observer access and noise, rerun, and watch decoherence, redundancy and agreement update.
+- [x] The Streamlit app reads only from `RunResult`, with no physics inside the UI (`src/qreality/ui`; only `app`, `state` and the `view_*` modules import Streamlit).
+- [x] Pages:
+  - **Builder**: a form for the §15 knobs (θ, N, initial state, noise channel and qubits, up to three observers with block, basis, readout error and delivery delay), plus YAML import and export. Configs the form cannot express (staged couplings, priors, filters) open as YAML only, so no setting is dropped silently.
+  - **Run**: seed and trials in the Builder; Run in the sidebar, with a warning when the shown result is stale.
+  - **Physical**: \|ρ₀₁\|, purity and H per step, a density-matrix heat map at any step, the Bloch vector.
+  - **Records**: the I_acc bracket, χ and I(S:F) against fragment size, the (1 − δ)·H threshold and R₀.₁.
+  - **Observers**: per-observer K and P(knows), posterior spread, the evidence log, agreement, K and C*, the delayed-access timeline and filter reports.
+  - **Export**: downloads, plus the full bundle written to a folder.
+  - **Explain** (FR-11): equations and interpretation for each layer.
+- [x] A visible layer badge on every panel ("Physical model", "Environmental records", "Observer inference"), with the idealisation (ideal, partial, noisy) shown next to the current config.
+- [x] Load the four ready-made scenarios (the three MVP scenarios plus Experiment 8, Consensus Formation) with one click. A **Consensus** page shows the stage table, agreement and K together, and C* plotted against R₀.₁.
+- [x] Reproducibility report: config, hash, seed, versions and metrics as Markdown/HTML. Figures come from each chart's PNG button and from `qreality run --plot`.
+- [x] E2E smoke test with Streamlit `AppTest`: load each scenario, run it, check the key metrics and that the export files exist.
+- **Exit:** met. `test_success_statement_changing_knobs_updates_results` changes θ, N, observer access and noise, reruns, and checks that decoherence, redundancy and consensus all move.
+
+**Sprint 6 status (2026-12-21).** Phase 4 is complete. Launch with `qreality ui` (bound to 127.0.0.1). Deviations from the original wording: the Builder is a hand-made form for the success-statement knobs rather than one generated from the whole schema (generated forms for nested models were unreadable), with YAML as the escape hatch. Step-through is a step slider on the Physical page rather than a separate Run page. CI now installs the `ui` extra.
 
 ### Phase 5: Feedback, noise and validation (2–4 weeks) → D5–D8
 - [ ] `feedback.py`: a policy maps the posterior or record to an action from a fixed set, such as {I, X_S, Z_S, re-prepare S}. Each action is a Kraus channel, applied through a quantum instrument (the measured fragment collapses to the observed outcome before the action). Every step is logged as (t, observer, trigger, action, ρ before and after hashes).

@@ -13,11 +13,16 @@ from qreality.experiments.result import RunResult
 Row = Mapping[str, object]
 
 
+def result_json(result: RunResult) -> str:
+    """The full result (all sections) as indented JSON text."""
+    return json.dumps(result.to_dict(), indent=2) + "\n"
+
+
 def write_result_json(result: RunResult, path: str | Path) -> Path:
-    """Write the full result (all sections) as indented JSON; parent folders are created."""
+    """Write ``result_json(result)``; parent folders are created."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(result.to_dict(), indent=2) + "\n", encoding="utf-8")
+    path.write_text(result_json(result), encoding="utf-8")
     return path
 
 

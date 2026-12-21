@@ -12,3 +12,4 @@ build/
 results/
 .hypothesis/
 *.docx
+.claude/
