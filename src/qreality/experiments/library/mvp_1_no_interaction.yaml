@@ -1,0 +1,14 @@
+# MVP scenario 1: no system-environment interaction (negative baseline).
+name: mvp_1_no_interaction
+description: S in |+> with no coupling to the environment. Coherence and purity stay at 1/2 and 1; no observer can learn anything.
+idealisation: ideal
+seed: 20261221
+n_trials: 2000
+system: {n_qubits: 1, initial_state: plus}
+environment: {n_qubits: 6, initial_state: zero}
+interaction: {uniform_theta: 0.0}
+observers:
+  - {name: A, fragment: [E0, E1]}
+  - {name: B, fragment: [E2, E3]}
+  - {name: C, fragment: [E4, E5]}
+analysis: {delta: 0.1}

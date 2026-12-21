@@ -1,0 +1,16 @@
+# Experiment 1: baseline decoherence (proposal §9).
+# S in |+>, N environment qubits in |0>, CRy(theta) from S to each. Varies coupling
+# strength and environment size; reports coherence, purity and entropy of S.
+kind: sweep
+name: exp1_baseline_decoherence
+description: Coherence |rho01|, purity and entropy of S against coupling theta and environment size N.
+base:
+  name: exp1_baseline_decoherence
+  idealisation: partial
+  seed: 20261221
+  system: {n_qubits: 1, initial_state: plus}
+  environment: {n_qubits: 1, initial_state: zero}
+  interaction: {uniform_theta: 0.0}
+grid:
+  environment.n_qubits: [1, 2, 4, 8, 12]
+  interaction.uniform_theta: [0, pi/12, pi/6, pi/4, pi/3, 5pi/12, pi/2, 7pi/12, 2pi/3, 3pi/4, 5pi/6, 11pi/12, pi]

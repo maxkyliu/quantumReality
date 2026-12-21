@@ -1,0 +1,17 @@
+# MVP scenario 3: partial, noisy records; observers get different fragments and detectors.
+name: mvp_3_partial_noisy
+description: Partial coupling (theta = 3pi/4), environmental dephasing on some records, and observers with different fragment sizes, bases and readout noise.
+idealisation: noisy
+seed: 20261221
+n_trials: 2000
+system: {n_qubits: 1, initial_state: plus}
+environment: {n_qubits: 6, initial_state: zero}
+interaction: {uniform_theta: 3pi/4}
+noise:
+  channels:
+    - {kind: dephasing, p: 0.1, qubits: [E4, E5]}
+observers:
+  - {name: A, fragment: [E0, E1, E2], readout_error: 0.0}
+  - {name: B, fragment: [E3], readout_error: 0.05}
+  - {name: C, fragment: [E4, E5], readout_error: 0.1, basis_angle: 0.3}
+analysis: {delta: 0.1}

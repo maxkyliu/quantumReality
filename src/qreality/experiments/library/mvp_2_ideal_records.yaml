@@ -1,0 +1,14 @@
+# MVP scenario 2: ideal redundant pointer-state records (CNOT copying).
+name: mvp_2_ideal_records
+description: Every environment qubit receives a perfect copy of the pointer value, so each fragment carries 1 bit and R_0.1 = N.
+idealisation: ideal
+seed: 20261221
+n_trials: 2000
+system: {n_qubits: 1, initial_state: plus}
+environment: {n_qubits: 6, initial_state: zero}
+interaction: {uniform_theta: pi}
+observers:
+  - {name: A, fragment: [E0, E1]}
+  - {name: B, fragment: [E2, E3]}
+  - {name: C, fragment: [E4, E5]}
+analysis: {delta: 0.1}

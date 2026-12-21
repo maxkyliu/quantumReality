@@ -1,0 +1,122 @@
+"""The result of one run, kept in separate sections per layer.
+
+``physical`` holds layer-1 outputs. ``records`` (layer 2) and ``observer`` (layer 3) are
+filled by later phases; UI panels read exactly one section each.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from qreality.config import ExperimentConfig
+from qreality.information import InformationProfile, ProfileRow, RecordsSection
+
+Matrix = tuple[tuple[float, ...], ...]
+
+
+@dataclass(frozen=True)
+class Provenance:
+    config_hash: str
+    seed: int
+    qreality_version: str
+    numpy_version: str
+    python_version: str
+
+
+@dataclass(frozen=True)
+class SystemMetrics:
+    """Reduced-state metrics of the system register. ``pointer_coherence`` needs one qubit."""
+
+    purity: float
+    entropy: float
+    l1_coherence: float
+    pointer_coherence: float | None
+    rho_real: Matrix
+    rho_imag: Matrix
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> SystemMetrics:
+        return cls(
+            purity=data["purity"],
+            entropy=data["entropy"],
+            l1_coherence=data["l1_coherence"],
+            pointer_coherence=data["pointer_coherence"],
+            rho_real=_matrix(data["rho_real"]),
+            rho_imag=_matrix(data["rho_imag"]),
+        )
+
+
+@dataclass(frozen=True)
+class StepRecord:
+    index: int
+    label: str
+    system: SystemMetrics
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> StepRecord:
+        return cls(data["index"], data["label"], SystemMetrics.from_dict(data["system"]))
+
+
+@dataclass(frozen=True)
+class PhysicalSection:
+    representation: str
+    steps: tuple[StepRecord, ...]
+
+    @property
+    def final(self) -> StepRecord:
+        return self.steps[-1]
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> PhysicalSection:
+        return cls(data["representation"], tuple(StepRecord.from_dict(s) for s in data["steps"]))
+
+
+@dataclass(frozen=True)
+class RunResult:
+    config: ExperimentConfig
+    provenance: Provenance
+    physical: PhysicalSection
+    records: RecordsSection | None = None
+    observer: None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "config": self.config.model_dump(mode="json"),
+            "provenance": asdict(self.provenance),
+            "physical": asdict(self.physical),
+            "records": None if self.records is None else asdict(self.records),
+            "observer": self.observer,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> RunResult:
+        return cls(
+            config=ExperimentConfig.model_validate(data["config"]),
+            provenance=Provenance(**data["provenance"]),
+            physical=PhysicalSection.from_dict(data["physical"]),
+            records=_records_from_dict(data.get("records")),
+        )
+
+
+def _records_from_dict(data: dict[str, Any] | None) -> RecordsSection | None:
+    if data is None:
+        return None
+    profile = data["profile"]
+    return RecordsSection(
+        profile=InformationProfile(
+            pointer_entropy=profile["pointer_entropy"],
+            n_env=profile["n_env"],
+            symmetric=profile["symmetric"],
+            rows=tuple(ProfileRow(**row) for row in profile["rows"]),
+        ),
+        redundancy=dict(data["redundancy"]),
+        headline_delta=data["headline_delta"],
+        headline_redundancy=data["headline_redundancy"],
+        symmetric=data["symmetric"],
+        exact=data["exact"],
+    )
+
+
+def _matrix(rows: Any) -> Matrix:
+    return tuple(tuple(float(v) for v in row) for row in rows)

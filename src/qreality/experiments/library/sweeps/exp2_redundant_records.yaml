@@ -1,0 +1,18 @@
+# Experiment 2: redundant records (proposal §9).
+# S in |+>, 8 environment qubits in |0>, CRy(theta) from S to each. For each coupling the
+# information profile shows how much a fragment of m qubits holds about the pointer value:
+# accessible information (primary) and quantum mutual information (secondary).
+kind: sweep
+name: exp2_redundant_records
+description: Accessible information and mutual information against fragment size for five couplings, with R_0.1.
+plot: information_profile
+base:
+  name: exp2_redundant_records
+  idealisation: partial
+  seed: 20261221
+  system: {n_qubits: 1, initial_state: plus}
+  environment: {n_qubits: 8, initial_state: zero}
+  interaction: {uniform_theta: pi}
+  analysis: {delta: 0.1}
+grid:
+  interaction.uniform_theta: [pi/8, pi/4, pi/2, 3pi/4, pi]
