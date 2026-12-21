@@ -156,3 +156,25 @@ def filter_rows(result: RunResult) -> list[dict[str, object]]:
             )
         rows.append(row)
     return rows
+
+
+def feedback_rows(result: RunResult) -> list[dict[str, object]]:
+    """One row per record branch: belief, decision and intervention side by side."""
+    section = result.feedback
+    if section is None:
+        return []
+    return [
+        {
+            "t": section.t,
+            "observer": section.observer,
+            "record": b.record,
+            "probability": b.probability,
+            **{f"belief_{x}": p for x, p in enumerate(b.belief)},
+            "trigger": b.decision.trigger,
+            "action": b.decision.action,
+            "channel": b.intervention.channel,
+            "rho_before": b.intervention.rho_before,
+            "rho_after": b.intervention.rho_after,
+        }
+        for b in section.branches
+    ]

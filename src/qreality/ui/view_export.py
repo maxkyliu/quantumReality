@@ -155,6 +155,23 @@ trials only illustrate it (the evidence log).
 observer has it. **Filters** condition on what an observer saw. They change which runs
 you look at, never the process itself.
 """,
+    "feedback": r"""
+After the run, one observer measures its fragment. The fragment collapses to the outcome
+$d'$, and the detector reports $d$ with probability $P(d \mid d')$. A declared policy maps
+the record to an action $a(d)$ from a fixed set (identity, $X$, $Z$, reset to $|0\rangle$ or
+$|+\rangle$), each an explicit channel $\mathcal{E}_a$ on S:
+
+$$\rho_S' = \sum_d \mathcal{E}_{a(d)}(\sigma_d), \qquad
+\sigma_d = \sum_{d'} P(d \mid d')\,\mathrm{Tr}_{\bar S}\big[\Pi_{d'}\,\rho\,\Pi_{d'}\big].$$
+
+Measuring the environment alone never changes $\rho_S$ ($\sum_d \sigma_d = \rho_S$), so S's
+statistics change only through a logged action. Observing does not make a result happen.
+
+**Closed vs open loop.** A closed-loop correction ($X$ when the guess is 1) succeeds with the
+observer's MAP accuracy. With S in $|+\rangle$, where both pointer values are equally likely,
+a unitary applied blindly cannot beat ½. A reset reaches its goal without any information,
+at the cost of discarding the state.
+""",
 }
 
 

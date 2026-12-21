@@ -23,7 +23,7 @@ from qreality.information import (
     records_section,
     von_neumann_entropy,
 )
-from qreality.observers import available_knowledge, observer_section
+from qreality.observers import available_knowledge, feedback_section, observer_section
 from qreality.physics import Step, evolve, partial_trace, reduced_density_matrix
 from qreality.physics._types import ComplexArray
 
@@ -106,4 +106,5 @@ def run_experiment(
             if analyse_observers
             else None
         ),
+        feedback=feedback_section(final, config, t=last.index + 1),
     )

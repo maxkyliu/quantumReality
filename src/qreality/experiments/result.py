@@ -13,8 +13,12 @@ from qreality.config import ExperimentConfig
 from qreality.information import InformationProfile, ProfileRow, RecordsSection
 from qreality.observers import (
     ConsensusMetrics,
+    Decision,
     Estimate,
+    FeedbackBranch,
+    FeedbackSection,
     FilterReport,
+    Intervention,
     Observation,
     ObserverSection,
     ObserverSummary,
@@ -90,6 +94,7 @@ class RunResult:
     physical: PhysicalSection
     records: RecordsSection | None = None
     observer: ObserverSection | None = None
+    feedback: FeedbackSection | None = None  # observer → physical, explicit channels only
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -98,6 +103,7 @@ class RunResult:
             "physical": asdict(self.physical),
             "records": None if self.records is None else asdict(self.records),
             "observer": None if self.observer is None else asdict(self.observer),
+            "feedback": None if self.feedback is None else asdict(self.feedback),
         }
 
     @classmethod
@@ -108,6 +114,7 @@ class RunResult:
             physical=PhysicalSection.from_dict(data["physical"]),
             records=_records_from_dict(data.get("records")),
             observer=_observer_from_dict(data.get("observer")),
+            feedback=_feedback_from_dict(data.get("feedback")),
         )
 
 
@@ -192,3 +199,31 @@ def _filter_from_dict(data: dict[str, Any]) -> FilterReport:
 
 def _matrix(rows: Any) -> Matrix:
     return tuple(tuple(float(v) for v in row) for row in rows)
+
+
+def _feedback_from_dict(data: dict[str, Any] | None) -> FeedbackSection | None:
+    if data is None:
+        return None
+    branches = tuple(
+        FeedbackBranch(
+            record=b["record"],
+            probability=b["probability"],
+            belief=tuple(b["belief"]),
+            decision=Decision(**b["decision"]),
+            intervention=Intervention(**b["intervention"]),
+        )
+        for b in data["branches"]
+    )
+    matrices = {
+        key: _matrix(data[key])
+        for key in ("rho_before_real", "rho_before_imag", "rho_after_real", "rho_after_imag")
+    }
+    return FeedbackSection(
+        **{
+            **data,
+            **matrices,
+            "branches": branches,
+            "pointer_before": tuple(data["pointer_before"]),
+            "pointer_after": tuple(data["pointer_after"]),
+        }
+    )

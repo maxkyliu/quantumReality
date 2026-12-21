@@ -116,7 +116,8 @@ class TestExports:
         path = tmp_path / "out" / "result.json"
         write_result_json(result, path)
         data = json.loads(path.read_text())
-        assert set(data) == {"config", "provenance", "physical", "records", "observer"}
+        assert set(data) == {"config", "provenance", "physical", "records", "observer", "feedback"}
+        assert data["feedback"] is None  # no feedback configured
         assert data["physical"]["steps"][0]["system"]["purity"] == pytest.approx(1.0)
         assert RunResult.from_dict(data) == result
         assert data["records"]["redundancy"]["0.1"] is None or isinstance(

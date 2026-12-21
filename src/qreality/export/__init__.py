@@ -2,6 +2,7 @@
 
 from qreality.export.bundle import staging, write_run_bundle
 from qreality.export.tables import (
+    feedback_rows,
     filter_rows,
     observer_rows,
     profile_rows,
@@ -16,6 +17,7 @@ from qreality.export.tables import (
 )
 
 __all__ = [
+    "feedback_rows",
     "filter_rows",
     "observer_rows",
     "profile_rows",

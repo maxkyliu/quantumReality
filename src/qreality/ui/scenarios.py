@@ -39,6 +39,11 @@ SCENARIOS = (
         "4 · Consensus formation",
         "Experiment 8: a record spreads from observer to observer until all agree.",
     ),
+    Scenario(
+        "exp6_feedback",
+        "5 · Feedback control",
+        "Experiment 6: observer A flips S when its best guess is 1, an explicit logged action.",
+    ),
 )
 SCENARIO_KEYS = tuple(s.key for s in SCENARIOS)
 

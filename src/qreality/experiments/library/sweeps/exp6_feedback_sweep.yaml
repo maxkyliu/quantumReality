@@ -1,0 +1,23 @@
+# Experiment 6 sweep: open loop against closed loop as the record gets better.
+# Open loop applies the identity whatever A saw, so S ends in 0 with probability 1/2.
+# Closed loop flips S when A's best guess is 1; its success is A's MAP accuracy,
+# 1 - (1/2) cos^4(theta/2) for a perfect two-qubit detector.
+kind: sweep
+name: exp6_feedback_sweep
+description: Control success P(x = 0) and remaining coherence against coupling, open vs closed loop.
+plot: feedback
+base:
+  name: exp6_feedback_sweep
+  idealisation: partial
+  seed: 20261221
+  n_trials: 500
+  system: {n_qubits: 1, initial_state: plus}
+  environment: {n_qubits: 2, initial_state: zero}
+  interaction: {uniform_theta: pi}
+  observers:
+    - {name: A, fragment: [E0, E1]}
+  feedback: {observer: A, mode: closed, rules: {0: identity, 1: flip}, goal: 0}
+  analysis: {delta: 0.1}
+grid:
+  interaction.uniform_theta: [0, pi/8, pi/4, 3pi/8, pi/2, 5pi/8, 3pi/4, 7pi/8, pi]
+  feedback.mode: [open, closed]

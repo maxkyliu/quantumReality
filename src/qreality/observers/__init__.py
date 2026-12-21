@@ -1,5 +1,13 @@
 """Observer layer: joint Born-rule sampling, Bayesian inference and consensus metrics."""
 
+from qreality.observers.feedback import (
+    Decision,
+    FeedbackBranch,
+    FeedbackSection,
+    Intervention,
+    apply_action,
+    feedback_section,
+)
 from qreality.observers.filtering import FilterReport, filter_reports, outcome_mask
 from qreality.observers.inference import likelihoods, observer_marginal, posterior_table
 from qreality.observers.joint import JointTable, joint_distribution, observation_steps
@@ -24,8 +32,12 @@ __all__ = [
     "METRICS",
     "UNCERTAIN",
     "ConsensusMetrics",
+    "Decision",
     "Estimate",
+    "FeedbackBranch",
+    "FeedbackSection",
     "FilterReport",
+    "Intervention",
     "JointTable",
     "Observation",
     "ObserverSection",
@@ -33,8 +45,10 @@ __all__ = [
     "ScheduleEntry",
     "TimelinePoint",
     "Trial",
+    "apply_action",
     "available_knowledge",
     "build_timeline",
+    "feedback_section",
     "filter_reports",
     "joint_distribution",
     "likelihoods",

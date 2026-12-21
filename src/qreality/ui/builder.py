@@ -15,7 +15,13 @@ from typing import Any, Literal
 
 import yaml
 
-from qreality.config import MVP_UI_LIMITS, ExperimentConfig, QubitRef, check_ui_limits
+from qreality.config import (
+    MVP_UI_LIMITS,
+    ExperimentConfig,
+    QubitRef,
+    check_ui_limits,
+    config_data,
+)
 from qreality.config.schema import AnalysisConfig
 from qreality.physics.builder import MAX_DENSITY_QUBITS
 
@@ -169,6 +175,7 @@ def _is_simple(config: ExperimentConfig) -> bool:
         and len(channels) <= 1
         and all(ref.register == "E" for ch in channels for ref in ch.qubits)
         and not config.filters
+        and config.feedback is None
         and len(config.observers) <= len(OBSERVER_NAMES)
         and 1 <= config.environment.n_qubits <= MVP_UI_LIMITS.max_environment_qubits
         and config.analysis == AnalysisConfig(delta=config.analysis.delta)
@@ -199,7 +206,7 @@ def form_from_config(config: ExperimentConfig) -> BuilderForm | None:
 
 
 def config_to_yaml(config: ExperimentConfig) -> str:
-    return yaml.safe_dump(config.model_dump(mode="json"), sort_keys=False, allow_unicode=True)
+    return yaml.safe_dump(config_data(config), sort_keys=False, allow_unicode=True)
 
 
 def config_from_yaml(text: str) -> ExperimentConfig:

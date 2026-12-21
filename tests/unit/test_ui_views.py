@@ -102,3 +102,12 @@ class TestReport:
             "report.md",
         } <= names
         assert all(p.exists() for p in written)
+
+
+@pytest.mark.unit
+def test_report_has_a_feedback_section_only_when_feedback_ran(ideal) -> None:  # type: ignore[no-untyped-def]
+    assert "## Feedback" not in report_markdown(ideal)
+    text = report_markdown(run_experiment(load_scenario("exp6_feedback")))
+    assert "## Feedback" in text
+    assert "0.5 → 0.935" in text
+    assert charts.feedback_pointer(ideal) is None

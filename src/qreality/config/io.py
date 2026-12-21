@@ -36,10 +36,21 @@ def load_config(path: str | Path) -> ExperimentConfig:
     return ExperimentConfig.model_validate(data)
 
 
+# optional sections added after configs were first hashed: omitted when unset, so the
+# hashes of configs that do not use them are unchanged
+_OMIT_WHEN_NONE = ("feedback",)
+
+
+def config_data(config: ExperimentConfig) -> dict[str, object]:
+    """``config`` as plain JSON-ready data, without unset optional sections."""
+    data = config.model_dump(mode="json")
+    return {k: v for k, v in data.items() if not (k in _OMIT_WHEN_NONE and v is None)}
+
+
 def dump_config(config: ExperimentConfig, path: str | Path) -> None:
     """Write ``config`` as YAML or JSON, chosen by the file extension."""
     path = Path(path)
-    data = config.model_dump(mode="json")
+    data = config_data(config)
     suffix = path.suffix.lower()
     if suffix in _YAML:
         text = yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
@@ -53,6 +64,6 @@ def dump_config(config: ExperimentConfig, path: str | Path) -> None:
 def config_hash(config: ExperimentConfig) -> str:
     """SHA-256 of the canonical JSON form; equal configs always give equal hashes."""
     canonical = json.dumps(
-        config.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), ensure_ascii=True
+        config_data(config), sort_keys=True, separators=(",", ":"), ensure_ascii=True
     )
     return hashlib.sha256(canonical.encode("ascii")).hexdigest()

@@ -118,6 +118,7 @@ def _run(config_path: Path, out: Path, plot: bool) -> None:
         f"({result.physical.representation}); final purity {final.purity:.6f}, "
         f"entropy {final.entropy:.6f} bits, |rho01| {coherence}\n"
         f"{_redundancy_line(result)}{_observer_line(result)}{_filter_lines(result)}"
+        f"{_feedback_line(result)}"
         f"config hash {result.provenance.config_hash}\nwrote {out}/: {', '.join(written)}\n"
     )
 
@@ -146,6 +147,18 @@ def _observer_line(result: RunResult) -> str:
     shown = ", ".join(f"{k} = {v:.3g}" for k, v in values.items() if v is not None)
     statuses = ", ".join(f"{o.name}: {o.status}" for o in section.observers)
     return f"observers ({source}): {shown}\n  {statuses}\n"
+
+
+def _feedback_line(result: RunResult) -> str:
+    fb = result.feedback
+    if fb is None:
+        return ""
+    actions = ", ".join(sorted({b.decision.action for b in fb.branches}))
+    line = f"feedback ({fb.policy}) at t = {fb.t}: actions used {actions}"
+    if fb.goal is not None and fb.success is not None:
+        before = fb.pointer_before[fb.goal]
+        line += f"; P(x = {fb.goal}) {before:.3g} -> {fb.success:.3g}"
+    return line + "\n"
 
 
 def _filter_lines(result: RunResult) -> str:
@@ -216,6 +229,12 @@ def _sweep(spec_path: Path, out: Path, plot: bool) -> None:
         and not any(row.get("knowledge") is not None for row in result.rows)
     ):
         raise ValueError("plot 'consensus' needs observers in the sweep's base config")
+    if (
+        plotter is not None
+        and spec.plot == "feedback"
+        and not any(row.get("feedback_success") is not None for row in result.rows)
+    ):
+        raise ValueError("plot 'feedback' needs feedback with a goal in the sweep's base config")
     if plotter is not None and spec.plot == "decoherence":
         plotter.check_plottable(result.rows)
     payload = {
@@ -230,12 +249,13 @@ def _sweep(spec_path: Path, out: Path, plot: bool) -> None:
         if plotter is not None:
             if spec.plot == "decoherence":
                 plotter.plot_sweep(result.rows, stage / "sweep")
-            elif spec.plot == "consensus":
+            elif spec.plot in ("consensus", "feedback"):
                 plotter.plot_consensus_sweep(
                     result.rows,
                     stage / "sweep",
                     x_path=varying[0],
                     series_path=varying[1] if len(varying) > 1 else None,
+                    panels=plotter.FEEDBACK_PANELS if spec.plot == "feedback" else None,
                 )
             else:
                 plotter.plot_information_profiles(

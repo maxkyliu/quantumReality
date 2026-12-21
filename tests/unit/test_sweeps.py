@@ -195,3 +195,24 @@ def test_rows_without_observers_have_empty_observer_columns() -> None:
     (row,) = run_sweep(spec).rows
     assert row["knowledge"] is None
     assert row["informed_consensus"] is None
+
+
+@pytest.mark.analytic
+def test_experiment_6_closed_loop_beats_open_loop_by_map_accuracy() -> None:
+    import math
+
+    rows = run_sweep(load_sweep(SWEEPS / "exp6_feedback_sweep.yaml")).rows
+    assert len(rows) == 18
+    for row in rows:
+        theta = row["interaction.uniform_theta"]
+        expected = 0.5 if row["feedback.mode"] == "open" else 1 - 0.5 * math.cos(theta / 2) ** 4
+        assert row["feedback_success"] == pytest.approx(expected, abs=1e-10)
+
+
+@pytest.mark.unit
+def test_rows_without_feedback_have_empty_feedback_columns() -> None:
+    spec = SweepSpec.model_validate(
+        {"name": "s", "base": base(), "grid": {"interaction.uniform_theta": [1.0]}}
+    )
+    (row,) = run_sweep(spec).rows
+    assert row["feedback_success"] is None

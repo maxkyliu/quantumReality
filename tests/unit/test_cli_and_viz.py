@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import math
 from pathlib import Path
@@ -345,3 +346,27 @@ class TestSprint5Outputs:
         bare.write_text("name: b\nseed: 0\nenvironment: {n_qubits: 2}\n")
         assert main(["run", str(bare), "--out", str(tmp_path / "o"), "--plot"]) == 2
         assert "observers" in capsys.readouterr().err
+
+
+@pytest.mark.unit
+class TestFeedbackOutputs:
+    def test_run_writes_feedback_log_and_prints_success(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        out = tmp_path / "fb"
+        assert main(["run", str(LIBRARY / "exp6_feedback.yaml"), "--out", str(out)]) == 0
+        text = capsys.readouterr().out
+        assert "feedback (closed loop by A" in text
+        assert "P(x = 0) 0.5 -> " in text
+        rows = list(csv.DictReader((out / "feedback.csv").open()))
+        assert {r["action"] for r in rows} == {"identity", "flip"}
+        assert {"record", "probability", "trigger", "rho_before", "rho_after"} <= set(rows[0])
+
+    def test_feedback_sweep_plot_has_one_line_per_mode(self, tmp_path: Path) -> None:
+        out = tmp_path / "s"
+        spec = LIBRARY / "sweeps" / "exp6_feedback_sweep.yaml"
+        assert main(["sweep", str(spec), "--out", str(out), "--plot"]) == 0
+        svg = (out / "sweep.svg").read_text()
+        assert "Control success" in svg
+        assert "mode = closed" in svg
+        assert "Purity of S after feedback" in svg

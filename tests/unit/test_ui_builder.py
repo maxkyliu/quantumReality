@@ -71,6 +71,9 @@ class TestBuilder:
     def test_staged_couplings_are_not_form_editable(self) -> None:
         assert form_from_config(load_scenario("mvp_4_consensus")) is None
 
+    def test_feedback_configs_are_yaml_only(self) -> None:
+        assert form_from_config(load_scenario("exp6_feedback")) is None
+
     def test_yaml_round_trip(self) -> None:
         config = load_scenario("mvp_3_partial_noisy")
         assert config_from_yaml(config_to_yaml(config)) == config
@@ -85,6 +88,7 @@ class TestBuilder:
             "mvp_2_ideal_records",
             "mvp_3_partial_noisy",
             "mvp_4_consensus",
+            "exp6_feedback",
         ]
         for scenario in SCENARIOS:
             assert load_scenario(scenario.key).name == scenario.key

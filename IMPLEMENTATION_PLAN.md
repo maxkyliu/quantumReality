@@ -252,14 +252,26 @@ Each phase works test-first, red then green then refactor, with at least 80% cov
 **Sprint 6 status (2026-12-21).** Phase 4 is complete. Launch with `qreality ui` (bound to 127.0.0.1). Deviations from the original wording: the Builder is a hand-made form for the success-statement knobs rather than one generated from the whole schema (generated forms for nested models were unreadable), with YAML as the escape hatch. Step-through is a step slider on the Physical page rather than a separate Run page. CI now installs the `ui` extra.
 
 ### Phase 5: Feedback, noise and validation (2–4 weeks) → D5–D8
-- [ ] `feedback.py`: a policy maps the posterior or record to an action from a fixed set, such as {I, X_S, Z_S, re-prepare S}. Each action is a Kraus channel, applied through a quantum instrument (the measured fragment collapses to the observed outcome before the action). Every step is logged as (t, observer, trigger, action, ρ before and after hashes).
-- [ ] Experiment 6: open loop against closed loop, with physical interventions, filtering and belief updates logged separately.
+- [x] `feedback.py`: a policy maps the posterior or record to an action from a fixed set, such as {I, X_S, Z_S, re-prepare S}. Each action is a Kraus channel, applied through a quantum instrument (the measured fragment collapses to the observed outcome before the action). Every step is logged as (t, observer, trigger, action, ρ before and after hashes).
+- [x] Experiment 6: open loop against closed loop, with physical interventions, filtering and belief updates logged separately.
 - [ ] Experiment 7: dephasing, depolarising and readout noise, and how redundancy and agreement survive as noise increases. Environmental noise (a physical channel) is kept separate from detector noise (in the observer layer).
-- [ ] An invariant test that probabilities only change when an explicit channel is in the log.
+- [x] An invariant test that probabilities only change when an explicit channel is in the log.
 - [ ] Full experiment library (Experiments 1–7 as YAML) with expected-result checks in CI.
 - [ ] Documentation: architecture, installation, API (mkdocs plus mkdocstrings), equations, validation and limitations.
 - [ ] Research report D8, separating reproduced theory, simulation observations and open questions.
 - **Exit:** all success criteria (a)–(f) from proposal §5 are demonstrated and traced in `docs/validation.md`.
+
+**Sprint 7 status (2026-12-21).** Feedback mode (FR-09) and Experiment 6 are done; see `docs/spec/definitions.md` §9.
+- **Instrument:** the fragment collapses per outcome, the detector adds readout flips, and the policy chooses one of five explicit channels on a system qubit.
+- **Log:** one exact log row per possible record, keeping belief, decision and intervention apart, with hashes of ρ_S before and after.
+- **Invariants:** a property test checks that an identity policy leaves ρ_S exactly unchanged, and a separate test checks that feedback never alters the earlier layers.
+- **Oracle:** closed-loop success is 1 − ½cos^{2m}(θ/2), against ½ for any blind unitary.
+- **Experiment 6:**
+  - `exp6_feedback.yaml` takes P(x = 0) from 0.5 to 0.935.
+  - `sweeps/exp6_feedback_sweep.yaml` plots open against closed loop. Closed-loop purity dips at intermediate coupling, then returns to 1 as A's record improves, while open-loop purity decays to ½.
+  - The UI has a Feedback page and a fifth ready-made scenario.
+
+Left for sprint 8: Experiment 7, the full library with CI checks, the documentation site and the research report.
 
 **Overall:** about 11–18 weeks for one developer including Phase 0. The proposal's 8–13 weeks covers Phases 1–5.
 

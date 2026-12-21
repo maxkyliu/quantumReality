@@ -57,6 +57,21 @@ def _observers(result: RunResult) -> list[tuple[str, str]]:
     return rows
 
 
+def _feedback(result: RunResult) -> list[tuple[str, str]]:
+    fb = result.feedback
+    if fb is None:
+        return []
+    rows = [("Policy", fb.policy), ("Acts at", f"t = {fb.t}")]
+    if fb.goal is not None:
+        before = fmt(fb.pointer_before[fb.goal])
+        rows.append((f"P(x = {fb.goal}) before → after", f"{before} → {fmt(fb.success)}"))
+    rows += [
+        ("Purity after", fmt(fb.purity_after)),
+        ("Branches logged", str(len(fb.branches))),
+    ]
+    return rows
+
+
 def headline(result: RunResult) -> str:
     """One line with the run's key numbers, e.g. ``R_0.1 = 6; agreement = 1; C* = 1``."""
     parts = []
@@ -79,6 +94,7 @@ def _sections(result: RunResult) -> list[tuple[str, list[tuple[str, str]]]]:
         ("Physical model", _physical(result)),
         ("Environmental records", _records(result)),
         ("Observer inference", _observers(result)),
+        *([("Feedback", _feedback(result))] if result.feedback is not None else []),
     ]
 
 

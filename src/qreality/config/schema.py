@@ -24,6 +24,7 @@ from pydantic import (
 )
 
 from qreality.config.angles import parse_angle
+from qreality.config.feedback import FeedbackConfig
 from qreality.config.filters import FilterConfig
 
 MAX_TOTAL_QUBITS = 24  # hard memory cap: a 2^24 statevector is 256 MiB of complex128
@@ -208,6 +209,7 @@ class ExperimentConfig(_Frozen):
     noise: NoiseConfig = NoiseConfig()
     observers: tuple[ObserverConfig, ...] = ()
     filters: tuple[FilterConfig, ...] = ()
+    feedback: FeedbackConfig | None = None
     analysis: AnalysisConfig = AnalysisConfig()
 
     @property
@@ -259,7 +261,24 @@ class ExperimentConfig(_Frozen):
                 self._check_exists(ref)
         self._check_observers()
         self._check_filters()
+        self._check_feedback()
         return self
+
+    def _check_feedback(self) -> None:
+        fb = self.feedback
+        if fb is None:
+            return
+        if fb.observer not in {o.name for o in self.observers}:
+            raise ValueError(f"feedback observer {fb.observer!r} is not one of the observers")
+        n_values = 2**self.system.n_qubits
+        for value in (*fb.rules, *(() if fb.goal is None else (fb.goal,))):
+            if value >= n_values:
+                raise ValueError(
+                    f"feedback names pointer value {value}, but the pointer has {n_values} values"
+                )
+        target = QubitRef.parse(fb.target)
+        if target.register != "S" or target.index >= self.system.n_qubits:
+            raise ValueError(f"feedback target {fb.target} must be a system qubit (S0…)")
 
     def _check_filters(self) -> None:
         names = [f.name for f in self.filters]

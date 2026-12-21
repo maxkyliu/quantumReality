@@ -42,6 +42,10 @@ SWEEP_PANELS = (
     ("informed_consensus", "Informed consensus C*"),
     ("agreement", "Pairwise agreement 1 − mean TV"),
 )
+FEEDBACK_PANELS = (
+    ("feedback_success", "Control success P(x = goal)"),
+    ("feedback_purity", "Purity of S after feedback"),
+)
 ANGLE_HINTS = ("theta", "angle")
 LABEL_GAP = 0.07  # minimum vertical spacing of end labels, in data units
 
@@ -140,24 +144,31 @@ def plot_consensus_sweep(
     out_stem: str | Path,
     x_path: str,
     series_path: str | None = None,
+    panels: Sequence[tuple[str, str]] | None = None,
 ) -> list[Path]:
     """One panel per observer measure that has values, against ``x_path``; series by
     ``series_path`` (an ordered parameter, so an ordinal ramp)."""
     if not rows:
         raise ValueError("no rows to plot")
-    panels = [(m, t) for m, t in SWEEP_PANELS if any(r.get(m) is not None for r in rows)]
-    if not panels:
-        raise ValueError("the sweep has no observer metrics to plot; add observers")
+    shown = [(m, t) for m, t in (panels or SWEEP_PANELS) if any(r.get(m) is not None for r in rows)]
+    if not shown:
+        raise ValueError("the sweep has no metrics to plot for these panels")
     groups: dict[object, list[Mapping[str, object]]] = {}
     for row in rows:
         groups.setdefault(row[series_path] if series_path else None, []).append(row)
-    # one series: the mid-ramp blue, not the pale end of the ordinal ramp
-    colours = [CATEGORICAL[0]] if len(groups) == 1 else ordinal_colours(len(groups))
+    # one series: the mid-ramp blue; named categories (e.g. open/closed): categorical
+    # hues in fixed order; ordered numbers: the ordinal ramp
+    if len(groups) == 1:
+        colours = [CATEGORICAL[0]]
+    elif any(isinstance(key, str) for key in groups) and len(groups) <= len(CATEGORICAL):
+        colours = list(CATEGORICAL[: len(groups)])
+    else:
+        colours = ordinal_colours(len(groups))
     fig, axes = plt.subplots(
-        1, len(panels), figsize=(3.8 * len(panels), 3.4), facecolor=SURFACE, squeeze=False
+        1, len(shown), figsize=(3.8 * len(shown), 3.4), facecolor=SURFACE, squeeze=False
     )
     try:
-        for ax, (metric, title) in zip(axes[0], panels, strict=True):
+        for ax, (metric, title) in zip(axes[0], shown, strict=True):
             for (key, members), colour in zip(groups.items(), colours, strict=True):
                 pts = sorted(
                     (_x_value(x_path, r[x_path]), r[metric])

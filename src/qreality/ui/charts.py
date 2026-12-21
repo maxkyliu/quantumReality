@@ -309,6 +309,39 @@ def timeline(result: RunResult) -> go.Figure | None:
     return _style(fig, "Delayed access: when records exist vs when observers have them", 380)
 
 
+# ---- Feedback (Experiment 6) ---------------------------------------------------------
+
+
+def feedback_pointer(result: RunResult) -> go.Figure | None:
+    """P(pointer value) before and after the feedback channel."""
+    fb = result.feedback
+    if fb is None:
+        return None
+    values = [str(v) for v in range(len(fb.pointer_before))]
+    fig = go.Figure(
+        [
+            go.Bar(
+                x=values,
+                y=list(fb.pointer_before),
+                name="before feedback",
+                marker_color=CATEGORICAL[0],
+                hovertemplate="x = %{x}: %{y:.3f}<extra></extra>",
+            ),
+            go.Bar(
+                x=values,
+                y=list(fb.pointer_after),
+                name="after feedback",
+                marker_color=CATEGORICAL[1],
+                hovertemplate="x = %{x}: %{y:.3f}<extra></extra>",
+            ),
+        ]
+    )
+    fig.update_layout(barmode="group", bargap=0.35, hovermode="closest")
+    fig.update_xaxes(title_text="pointer value x")
+    fig.update_yaxes(title_text="probability", range=[0, 1.05])
+    return _style(fig, "Pointer distribution of S before and after the action")
+
+
 # ---- Consensus (Experiment 8) ---------------------------------------------------------
 
 

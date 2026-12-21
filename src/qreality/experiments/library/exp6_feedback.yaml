@@ -1,0 +1,22 @@
+# Experiment 6: feedback control (FR-09).
+# Observer A reads two partially coupled environment qubits with a slightly noisy
+# detector. Its closed-loop policy applies X to S when its best guess of the pointer
+# value is 1, steering S towards 0. The action is an explicit channel; the log keeps
+# A's belief, its decision and the physical intervention apart.
+name: exp6_feedback
+description: Closed-loop correction of S by observer A from a partial, noisy record; compare the open-loop sweep.
+idealisation: partial
+seed: 20261221
+n_trials: 2000
+system: {n_qubits: 1, initial_state: plus}
+environment: {n_qubits: 4, initial_state: zero}
+interaction: {uniform_theta: 3pi/4}
+observers:
+  - {name: A, fragment: [E0, E1], readout_error: 0.05}
+  - {name: B, fragment: [E2, E3]}
+feedback:
+  observer: A
+  mode: closed
+  rules: {0: identity, 1: flip}
+  goal: 0
+analysis: {delta: 0.1}

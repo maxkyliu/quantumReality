@@ -11,11 +11,21 @@ from qreality.ui import state
 from qreality.ui.report import headline
 from qreality.ui.scenarios import SCENARIO_KEYS, scenario
 from qreality.ui.view_export import explain_page, export_page
+from qreality.ui.view_feedback import feedback_page
 from qreality.ui.view_model import builder_page, physical_page, records_page
 from qreality.ui.view_observers import consensus_page, observers_page
 
-PAGES = ("Builder", "Physical", "Records", "Observers", "Consensus", "Export", "Explain")
-NEEDS_RESULT = {"Physical", "Records", "Observers", "Export"}
+PAGES = (
+    "Builder",
+    "Physical",
+    "Records",
+    "Observers",
+    "Feedback",
+    "Consensus",
+    "Export",
+    "Explain",
+)
+NEEDS_RESULT = {"Physical", "Records", "Observers", "Feedback", "Export"}
 
 
 def sidebar() -> str:
@@ -67,6 +77,7 @@ def main() -> None:
             "Physical": physical_page,
             "Records": records_page,
             "Observers": observers_page,
+            "Feedback": feedback_page,
             "Export": export_page,
         }[page](result)
 

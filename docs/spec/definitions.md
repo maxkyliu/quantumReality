@@ -162,3 +162,30 @@ Code: `observers/schedule.py`, `observers/filtering.py`, `config/filters.py`.
 
   The two differ when something acts on S after a record is complete. For example, amplitude damping on S makes `available` read 1 at the record time while the delivered belief stays below 1. That gap is real: the record is accurate about S as it was, not as it ends up. A fragment that no step ever touches has record time 0. Its record exists from the start but carries no information.
 - **Cost.** Sweeps and Experiment 8 skip the timeline (`analyse_timeline=False`), because it costs one joint table per observer per step.
+
+## 9. Feedback (Experiment 6, FR-09)
+
+Feedback is the only path from the observer layer back to the physical state. It happens once, at t = (last step index) + 1, through `observers/feedback.py`.
+
+- **Instrument.** The acting observer measures its fragment in its basis (Ry(−φ) on each qubit, then Z). For each true outcome d′ the fragment collapses (Π_d′); the detector reports d with P(d | d′) = Π_bits (1 − ε or ε).
+- **Conditional system states.** σ_d = Σ_d′ P(d | d′) Tr_{S̄}[Π_d′ ρ Π_d′], computed exactly from ρ_{S∪F}. tr σ_d = P(d), and Σ_d σ_d = ρ_S: measuring F alone never changes ρ_S (no-signalling).
+- **Policy.** The posterior P(x | d) uses the observer's prior and likelihood, as in §7.
+  - *Closed loop:* x̂ is the MAP value; ties within 1e-12 take the lowest value, and the log says so. The action is `rules[x̂]`, or `default_action` when x̂ has no rule. With `confident_only`, records whose largest posterior is below 1 − δ also get `default_action`.
+  - *Open loop:* `open_action` for every record, the control for Experiment 6.
+- **Actions.** A fixed set of single-qubit channels on the target system qubit:
+  - identity, flip (X) and phase_flip (Z);
+  - reset_zero and reset_plus, with K_i = |ψ⟩⟨i| (re-preparation).
+- **Result.** ρ_S′ = Σ_d 𝓔_{a(d)}(σ_d). Success is ⟨goal| ρ_S′ |goal⟩.
+- **Log.** One row per record with P(d) > 10⁻¹³, keeping the layers separate:
+  - *belief:* the posterior row;
+  - *decision:* the trigger and the action;
+  - *intervention:* the channel and SHA-256 fingerprints (12 hex digits, rounded to 10⁻¹⁰) of the normalised σ_d before and after.
+
+  The fingerprints differ only where a non-identity channel changed the state.
+- **Invariants (tested).**
+  - An identity policy leaves ρ_S exactly unchanged, for any coupling, basis, readout noise and environmental noise.
+  - The physical, records and observer sections are identical with and without feedback.
+- **Oracle.** S in |+⟩, CRy(θ) couplings, and a Z-basis observer of m qubits with no readout noise. The MAP guess fails only when x = 1 and every bit reads 0, so the closed-loop correction {0: identity, 1: flip} succeeds with probability 1 − ½ cos^{2m}(θ/2). Because S starts in |+⟩ (both pointer values equally likely), any blind unitary (identity, X or Z) succeeds with ½. For other starting states a blind action succeeds with P(x = goal) or 1 − P(x = goal). A blind reset reaches its goal with probability 1, but discards the state.
+- **Cost.** Pure states stay vectors: O(2ⁿ · 2^{n_s}) work for the instrument. Mixed states use ρ_{S∪F}, which the density cap already bounds. The log lists the 256 most probable records; the rest are still applied, and their count and total probability are reported.
+- **Hashes.** An unset `feedback` block is left out of the canonical config, so configs without feedback keep the hash they had before sprint 7.
+- **Scope.** The posterior-based analyses (records, observers, timeline, filters) describe the state *before* feedback.

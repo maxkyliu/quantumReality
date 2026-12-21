@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from qreality.config import ExperimentConfig, config_hash
 from qreality.experiments.runner import run_experiment
 from qreality.information import InformationProfile
-from qreality.observers import ObserverSection
+from qreality.observers import FeedbackSection, ObserverSection
 from qreality.physics.builder import MAX_DENSITY_QUBITS, uses_density
 
 MAX_SWEEP_POINTS = 2000
@@ -25,6 +25,7 @@ MAX_SWEEP_POINTS = 2000
 THRESHOLD_PATHS = ("analysis.delta", "system.initial_state", "system.n_qubits")
 GridValue = float | int | str | bool | None
 OBSERVER_COLUMNS = ("agreement", "jsd", "knowledge", "informed_consensus", "map_agreement")
+FEEDBACK_COLUMNS = ("feedback_success", "feedback_coherence", "feedback_purity")
 
 
 def _step(node: Any, part: str, path: str) -> tuple[Any, str | int]:
@@ -64,7 +65,7 @@ class SweepSpec(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     kind: Literal["sweep"] = "sweep"
-    plot: Literal["decoherence", "information_profile", "consensus"] = "decoherence"
+    plot: Literal["decoherence", "information_profile", "consensus", "feedback"] = "decoherence"
     name: str = Field(min_length=1)
     description: str = ""
     base: ExperimentConfig
@@ -148,10 +149,21 @@ def run_sweep(spec: SweepSpec) -> SweepResult:
             pointer_entropy=None if records is None else records.profile.pointer_entropy,
             redundancy=None if records is None else records.headline_redundancy,
             **{name: None if metrics is None else metrics[name] for name in OBSERVER_COLUMNS},
+            **_feedback_metrics(result.feedback),
             config_hash=config_hash(config),
         )
         rows.append(row)
     return SweepResult(spec, tuple(rows), tuple(profiles))
+
+
+def _feedback_metrics(section: FeedbackSection | None) -> dict[str, float | None]:
+    if section is None:
+        return dict.fromkeys(FEEDBACK_COLUMNS)
+    return {
+        "feedback_success": section.success,
+        "feedback_coherence": section.coherence_after,
+        "feedback_purity": section.purity_after,
+    }
 
 
 def _observer_metrics(section: ObserverSection) -> dict[str, float | None]:

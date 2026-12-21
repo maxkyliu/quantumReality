@@ -10,6 +10,7 @@ from pathlib import Path
 
 from qreality.experiments.result import RunResult
 from qreality.export.tables import (
+    feedback_rows,
     filter_rows,
     observer_rows,
     timeline_rows,
@@ -64,6 +65,8 @@ def write_run_bundle(
             written.append(write_rows_csv(timeline_rows(result), out / "timeline.csv"))
         if result.observer.filters:
             written.append(write_rows_csv(filter_rows(result), out / "filters.csv"))
+    if result.feedback is not None:
+        written.append(write_rows_csv(feedback_rows(result), out / "feedback.csv"))
     for name, text in (extra or {}).items():
         if Path(name).name != name:
             raise ValueError(f"extra file name {name!r} must not contain a folder")

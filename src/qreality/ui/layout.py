@@ -8,6 +8,11 @@ LAYERS = {
     "physical": ("Physical model", "blue", "what the quantum state does"),
     "records": ("Environmental records", "orange", "what the environment holds about S"),
     "observer": ("Observer inference", "green", "what observers conclude from what they read"),
+    "feedback": (
+        "Feedback",
+        "violet",
+        "an observer acts on S, only through an explicit, logged channel",
+    ),
 }
 
 

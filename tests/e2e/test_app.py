@@ -10,7 +10,16 @@ pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest
 
 APP = Path(__file__).parents[2] / "src" / "qreality" / "ui" / "app.py"
-PAGES = ("Builder", "Physical", "Records", "Observers", "Consensus", "Export", "Explain")
+PAGES = (
+    "Builder",
+    "Physical",
+    "Records",
+    "Observers",
+    "Feedback",
+    "Consensus",
+    "Export",
+    "Explain",
+)
 TIMEOUT = 120
 
 
@@ -193,3 +202,20 @@ def test_untouched_angles_keep_full_precision() -> None:
     config = at.session_state["config"]
     assert config.observers[0].basis_angle == math.pi / 3
     assert config.n_trials == 500
+
+
+@pytest.mark.e2e
+def test_feedback_page_shows_success_and_separate_logs() -> None:
+    at = load_and_run(started(), "exp6_feedback")
+    page(at, "Feedback")
+    assert metric(at, "P(x = 0) after") == "0.935"
+    assert metric(at, "P(x = 0) before") == "0.5"
+    columns = set(at.dataframe[0].value.columns)
+    assert {"Belief P(x=0)", "Decision", "Action", "Channel", "ρ_S before", "ρ_S after"} <= columns
+
+
+@pytest.mark.e2e
+def test_feedback_page_without_feedback_explains_how_to_add_it() -> None:
+    at = load_and_run(started(), "mvp_2_ideal_records")
+    page(at, "Feedback")
+    assert any("no feedback" in i.value for i in at.info)
