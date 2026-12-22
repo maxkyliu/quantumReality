@@ -4,7 +4,8 @@ A research simulator for decoherence, Quantum Darwinism (redundant environmental
 observer inference. It keeps three layers separate: the physical quantum state, the records held
 in environment fragments, and what observers infer from those records.
 
-Documentation lives in [docs/](docs/index.md) and builds into a site with mkdocs (see below):
+Documentation is published at **https://maxkyliu.github.io/quantumReality/** (built from
+[docs/](docs/index.md) on every push to main):
 installation, architecture, the [experiment library](docs/experiments.md), the
 [equations](docs/spec/definitions.md), [validation](docs/validation.md),
 [limitations](docs/limitations.md) and the [research report (D8)](docs/report/d8_report.md).

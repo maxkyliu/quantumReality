@@ -1,5 +1,6 @@
 site_name: qreality
 site_description: Simulator for decoherence, Quantum Darwinism and observer inference
+site_url: https://maxkyliu.github.io/quantumReality/
 repo_url: https://github.com/maxkyliu/quantumReality
 docs_dir: docs
 strict: true
