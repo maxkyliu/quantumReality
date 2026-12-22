@@ -1,0 +1,141 @@
+# Expected results for every experiment in the library. Checked by `qreality verify`
+# and in CI (tests/unit/test_expectations.py). Each check is one of two kinds:
+#   oracle      a closed form from docs/spec/reference_results.md or definitions.md;
+#   regression  a simulation value pinned at the file's seed, with no closed form.
+# `value` is a dotted path into result.json for runs, or a column of the row that
+# `where` picks for sweeps and consensus stages. Notation: θ coupling, N environment
+# size, ε readout error, p channel strength, K mean posterior on the truth, C* informed
+# consensus.
+entries:
+  - file: mvp_1_no_interaction.yaml
+    kind: run
+    checks:
+      - {value: physical.steps.-1.system.pointer_coherence, expect: 0.5, source: oracle, note: "no coupling: S stays |+>, |ρ01| = 1/2"}
+      - {value: physical.steps.-1.system.purity, expect: 1.0, source: oracle, note: "S stays pure"}
+      - {value: records.headline_redundancy, expect: null, source: oracle, note: "no records, so not redundant"}
+      - {value: observer.exact.agreement, expect: 1.0, source: oracle, note: "uniform posteriors agree"}
+      - {value: observer.exact.knowledge, expect: 0.5, source: oracle, note: "consensus in ignorance: K = 1/2"}
+      - {value: observer.exact.informed_consensus, expect: 0.0, source: oracle, note: "nobody knows, so C* = 0"}
+
+  - file: mvp_2_ideal_records.yaml
+    kind: run
+    checks:
+      - {value: physical.steps.-1.system.entropy, expect: 1.0, source: oracle, note: "θ = π copies: H(S) = 1 bit"}
+      - {value: physical.steps.-1.system.pointer_coherence, expect: 0.0, tol: 1.0e-12, source: oracle, note: "½ cos^N(π/2) = 0"}
+      - {value: records.headline_redundancy, expect: 6.0, source: oracle, note: "ideal copies: R_0.1 = N"}
+      - {value: observer.exact.knowledge, expect: 1.0, source: oracle, note: "a perfect Z record reveals x"}
+      - {value: observer.exact.informed_consensus, expect: 1.0, source: oracle, note: "every observer knows"}
+
+  - file: mvp_3_partial_noisy.yaml
+    kind: run
+    checks:
+      - {value: physical.steps.-1.system.pointer_coherence, expect: 0.0015703916154427306, source: oracle, note: "½ cos^6(3π/8); dephasing on E leaves ρ_S unchanged (trace preserving)"}
+      - {value: records.headline_redundancy, expect: 3.0, source: regression, note: "partial records plus dephasing; no closed form for m_δ"}
+      - {value: observer.exact.knowledge, expect: 0.8552616254688824, source: regression, note: "mixed fragment sizes, bases and readout noise"}
+      - {value: observer.exact.informed_consensus, expect: 0.20174120262836903, source: regression, note: "joint confidence of three unequal observers"}
+
+  - file: mvp_4_consensus.yaml
+    kind: run
+    checks:
+      - {value: records.headline_redundancy, expect: 6.0, source: oracle, note: "ideal copies: R_0.1 = N"}
+      - {value: observer.exact.agreement, expect: 1.0, source: oracle, note: "all posteriors are the same point mass"}
+      - {value: observer.exact.informed_consensus, expect: 1.0, source: oracle, note: "everyone knows and agrees"}
+
+  - file: exp4_delayed_access.yaml
+    kind: run
+    checks:
+      - {value: observer.timeline.0.knowledge, expect: 0.5, source: oracle, note: "before any delivery nobody knows"}
+      - {value: observer.timeline.2.knowledge, expect: 0.6666666666666666, source: oracle, note: "only A has its record: K = (1 + ½ + ½)/3"}
+      - {value: observer.timeline.2.agreement, expect: 0.6666666666666667, source: oracle, note: "A against B and C: mean TV = 1/3"}
+      - {value: observer.timeline.6.knowledge, expect: 0.8333333333333334, source: oracle, note: "A and B know: K = (1 + 1 + ½)/3"}
+      - {value: observer.timeline.9.informed_consensus, expect: 0.0, source: oracle, note: "C still waits for delivery: no informed consensus"}
+      - {value: observer.timeline.-1.informed_consensus, expect: 1.0, source: oracle, note: "all delivered: C* = 1"}
+      - {value: records.headline_redundancy, expect: 6.0, source: oracle, note: "delays change beliefs, never the records"}
+
+  - file: exp5_filtering.yaml
+    kind: run
+    checks:
+      - {value: physical.steps.-1.system.pointer_coherence, expect: 0.0625, source: oracle, note: "½ cos^6(π/4) = 1/16"}
+      - {value: observer.filters.0.selection_rate, expect: 0.53, source: oracle, note: "P(A reads 00) = ½(0.9²) + ½(0.5²), ε = 0.1"}
+      - {value: observer.filters.0.conditional_pointer.0, expect: 0.7641509433962265, source: oracle, note: "0.405 / 0.53: selection biases the pointer"}
+      - {value: observer.filters.0.full_pointer.0, expect: 0.5, source: oracle, note: "filters never change the full distribution"}
+      - {value: observer.filters.2.selection_rate, expect: 0.375, source: oracle, note: "P(B's MAP is 1) = ½ (1 − ¼)"}
+      - {value: observer.filters.2.conditional_pointer.1, expect: 1.0, source: oracle, note: "a 1 reading only happens when x = 1"}
+      - {value: records.headline_redundancy, expect: 1.2, source: regression, note: "θ = π/2 partial records; m_δ from the profile"}
+      - {value: observer.exact.informed_consensus, expect: 0.07031249999999997, source: regression, note: "unfiltered C*"}
+
+  - file: exp6_feedback.yaml
+    kind: run
+    checks:
+      - {value: physical.steps.-1.system.pointer_coherence, expect: 0.010723304703363126, source: oracle, note: "½ cos^4(3π/8) before feedback"}
+      - {value: feedback.success, expect: 0.9347240257669729, source: regression, note: "closed loop from a θ = 3π/4 record with ε = 0.05"}
+      - {value: feedback.omitted_branches, expect: 0, source: oracle, note: "16 records: the log lists every branch"}
+
+  - file: sweeps/exp1_baseline_decoherence.yaml
+    kind: sweep
+    checks:
+      - {value: pointer_coherence, where: {environment.n_qubits: 1, interaction.uniform_theta: pi/2}, expect: 0.3535533905932738, source: oracle, note: "½ cos^N(θ/2)"}
+      - {value: pointer_coherence, where: {environment.n_qubits: 4, interaction.uniform_theta: pi/2}, expect: 0.125, source: oracle, note: "½ cos^4(π/4)"}
+      - {value: purity, where: {environment.n_qubits: 4, interaction.uniform_theta: pi/2}, expect: 0.53125, source: oracle, note: "½(1 + cos^{2N}(θ/2))"}
+      - {value: entropy, where: {environment.n_qubits: 12, interaction.uniform_theta: pi}, expect: 1.0, source: oracle, note: "full decoherence: H(S) = 1"}
+      - {value: purity, where: {environment.n_qubits: 8, interaction.uniform_theta: 0}, expect: 1.0, source: oracle, note: "no coupling, no decoherence"}
+
+  - file: sweeps/exp2_redundant_records.yaml
+    kind: sweep
+    checks:
+      - {value: redundancy, where: {interaction.uniform_theta: pi}, expect: 8.0, source: oracle, note: "ideal copies: R_0.1 = N"}
+      - {value: redundancy, where: {interaction.uniform_theta: 3pi/4}, expect: 4.0, source: regression, note: "partial records: m_δ = 2"}
+      - {value: redundancy, where: {interaction.uniform_theta: pi/2}, expect: 1.6, source: regression, note: "m_δ = 5 of 8"}
+      - {value: redundancy, where: {interaction.uniform_theta: pi/8}, expect: null, source: regression, note: "even the whole environment misses (1 − δ) H"}
+
+  - file: sweeps/exp3_observer_access.yaml
+    kind: sweep
+    checks:
+      - {value: knowledge, where: {observers.0.basis_angle: 0, observers.0.readout_error: 0}, expect: 1.0, source: oracle, note: "pointer basis, perfect detector"}
+      - {value: knowledge, where: {observers.0.basis_angle: 0, observers.0.readout_error: 0.1}, expect: 0.8902439024390244, source: oracle, note: "two reads through BSC(ε): ((1−ε)⁴+ε⁴)/((1−ε)²+ε²) + ε(1−ε)"}
+      - {value: knowledge, where: {observers.0.basis_angle: pi/2, observers.0.readout_error: 0}, expect: 0.5, source: oracle, note: "X basis on Z records: no information (H3)"}
+      - {value: knowledge, where: {observers.0.basis_angle: pi/2, observers.0.readout_error: 0.2}, expect: 0.5, source: oracle, note: "wrong basis: K = ½ at any ε"}
+      - {value: redundancy, where: {observers.0.basis_angle: pi/2, observers.0.readout_error: 0.2}, expect: 6.0, source: oracle, note: "the observer's basis never changes the records"}
+      - {value: knowledge, where: {observers.0.basis_angle: pi/4, observers.0.readout_error: 0}, expect: 0.8333333333333334, source: regression, note: "intermediate axis"}
+
+  - file: sweeps/exp6_feedback_sweep.yaml
+    kind: sweep
+    checks:
+      - {value: feedback_success, where: {interaction.uniform_theta: pi/2, feedback.mode: closed}, expect: 0.875, source: oracle, note: "1 − ½ cos^4(θ/2)"}
+      - {value: feedback_success, where: {interaction.uniform_theta: pi, feedback.mode: closed}, expect: 1.0, source: oracle, note: "perfect record: perfect control"}
+      - {value: feedback_success, where: {interaction.uniform_theta: pi/2, feedback.mode: open}, expect: 0.5, source: oracle, note: "open loop cannot beat ½"}
+      - {value: feedback_purity, where: {interaction.uniform_theta: pi, feedback.mode: open}, expect: 0.5, source: oracle, note: "open loop leaves S maximally mixed"}
+      - {value: feedback_purity, where: {interaction.uniform_theta: pi/2, feedback.mode: closed}, expect: 0.90625, source: regression, note: "closed-loop purity dips at intermediate θ"}
+
+  - file: sweeps/exp7_noise_robustness.yaml
+    kind: sweep
+    checks:
+      - {value: redundancy, where: {noise.channels.0.kind: dephasing, noise.channels.0.p: 1, observers.0.readout_error: 0}, expect: 6.0, source: oracle, note: "dephasing commutes with Z records"}
+      - {value: redundancy, where: {noise.channels.0.kind: depolarising, noise.channels.0.p: 1, observers.0.readout_error: 0}, expect: null, source: oracle, note: "full depolarising erases every record"}
+      - {value: agreement, where: {noise.channels.0.kind: depolarising, noise.channels.0.p: 1, observers.0.readout_error: 0}, expect: 1.0, source: oracle, note: "consensus in ignorance"}
+      - {value: knowledge, where: {noise.channels.0.kind: depolarising, noise.channels.0.p: 1, observers.0.readout_error: 0}, expect: 0.5, source: oracle, note: "nobody knows"}
+      - {value: knowledge, where: {noise.channels.0.kind: depolarising, noise.channels.0.p: 0.1, observers.0.readout_error: 0}, expect: 0.9475138121546962, source: oracle, note: "two reads through BSC(p/2), same form as Experiment 3"}
+      - {value: knowledge, where: {noise.channels.0.kind: dephasing, noise.channels.0.p: 0.5, observers.0.readout_error: 0.1}, expect: 0.8902439024390244, source: oracle, note: "detector noise alone: the Experiment 3 value"}
+      - {value: redundancy, where: {noise.channels.0.kind: dephasing, noise.channels.0.p: 0.5, observers.0.readout_error: 0.1}, expect: 6.0, source: oracle, note: "readout error never touches the records"}
+      - {value: redundancy, where: {noise.channels.0.kind: depolarising, noise.channels.0.p: 0.1, observers.0.readout_error: 0}, expect: 2.0, source: regression, note: "m_δ = 3 at p = 0.1"}
+      - {value: redundancy, where: {noise.channels.0.kind: amplitude_damping, noise.channels.0.p: 0.5, observers.0.readout_error: 0}, expect: 1.0, source: regression, note: "the Z-channel needs the whole environment"}
+      - {value: informed_consensus, where: {noise.channels.0.kind: amplitude_damping, noise.channels.0.p: 0.3, observers.0.readout_error: 0}, expect: 0.8768, source: regression, note: "amplitude damping keeps C* high longer than depolarising", tol: 1.0e-4}
+
+  - file: sweeps/exp8_consensus_sweep.yaml
+    kind: sweep
+    checks:
+      - {value: agreement, where: {interaction.uniform_theta: 0}, expect: 1.0, source: oracle, note: "no coupling: consensus in ignorance"}
+      - {value: knowledge, where: {interaction.uniform_theta: 0}, expect: 0.5, source: oracle, note: "no records: K = ½"}
+      - {value: informed_consensus, where: {interaction.uniform_theta: pi}, expect: 1.0, source: oracle, note: "ideal copies: informed consensus"}
+      - {value: redundancy, where: {interaction.uniform_theta: pi}, expect: 6.0, source: oracle, note: "R_0.1 = N"}
+      - {value: redundancy, where: {interaction.uniform_theta: pi/2}, expect: 1.2, source: regression, note: "C* is low where R_0.1 < 3 (the RQ7 threshold)"}
+
+  - file: consensus/exp8_consensus.yaml
+    kind: consensus
+    checks:
+      - {value: reading, where: {stage: Initial}, expect: Consensus in ignorance, source: oracle, note: "agreement 1, K = ½"}
+      - {value: knowledge, where: {stage: After interaction}, expect: 0.6666666666666666, source: oracle, note: "only A knows: (1 + ½ + ½)/3"}
+      - {value: agreement, where: {stage: After interaction}, expect: 0.6666666666666667, source: oracle, note: "mean TV over three pairs = 1/3"}
+      - {value: knowledge, where: {stage: Information spreads}, expect: 0.8333333333333334, source: oracle, note: "A and B know"}
+      - {value: informed_consensus, where: {stage: Information distributed}, expect: 1.0, source: oracle, note: "all three know"}
+      - {value: reading, where: {stage: Information distributed}, expect: Informed consensus, source: oracle, note: "the final stage"}

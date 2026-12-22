@@ -1,5 +1,6 @@
 """Command-line interface: ``qreality run CONFIG``, ``qreality sweep SPEC`` and
-``qreality consensus SPEC`` (Experiment 8, Observer Consensus Formation)."""
+``qreality consensus SPEC`` (Experiment 8, Observer Consensus Formation) and
+``qreality verify`` (the library against its expected results)."""
 
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ from qreality.experiments import (
     run_sweep,
     stage_rows,
 )
+from qreality.experiments.expectations import DEFAULT_EXPECTATIONS, verify_library
 from qreality.experiments.runner import package_version
 from qreality.export import (
     staging,
@@ -35,6 +37,7 @@ from qreality.export import (
 )
 
 EXIT_OK = 0
+EXIT_CHECK_FAILED = 1
 EXIT_USER_ERROR = 2
 PLOT_HINT = "plotting needs matplotlib: install the extra with  uv pip install -e '.[plot]'"
 
@@ -63,6 +66,13 @@ def _parser() -> argparse.ArgumentParser:
     consensus.add_argument("--out", type=Path, default=Path("results"), help="output folder")
     consensus.add_argument(
         "--plot", action="store_true", help="also write consensus.png and consensus.svg"
+    )
+    verify = sub.add_parser(
+        "verify", help="rerun the experiment library and compare it with its expected results"
+    )
+    verify.add_argument("--only", help="check one library entry, by file stem (exp6_feedback)")
+    verify.add_argument(
+        "--expectations", type=Path, default=None, help="expected-results YAML (default: library)"
     )
     ui = sub.add_parser("ui", help="open the visual research interface (needs the ui extra)")
     ui.add_argument("--port", type=int, default=8501, help="local port (default 8501)")
@@ -257,12 +267,34 @@ def _sweep(spec_path: Path, out: Path, plot: bool) -> None:
                     series_path=varying[1] if len(varying) > 1 else None,
                     panels=plotter.FEEDBACK_PANELS if spec.plot == "feedback" else None,
                 )
+            elif spec.plot == "robustness":
+                plotter.plot_robustness(
+                    result.rows,
+                    stage / "sweep",
+                    facet_path=varying[0],
+                    x_path=varying[1],
+                    series_path=varying[2] if len(varying) > 2 else None,
+                    n_env=spec.base.environment.n_qubits,
+                )
             else:
                 plotter.plot_information_profiles(
                     labelled, stage / "sweep", delta=spec.base.analysis.delta
                 )
             written += ["sweep.png", "sweep.svg"]
     sys.stdout.write(f"{spec.name}: {len(result.rows)} points; wrote {', '.join(written)}\n")
+
+
+def _verify(only: str | None, expectations: Path | None) -> int:
+    outcomes = verify_library(expectations or DEFAULT_EXPECTATIONS, only=only)
+    for outcome in outcomes:
+        sys.stdout.write(outcome.describe() + "\n")
+    failed = sum(not o.passed for o in outcomes)
+    oracles = sum(o.source == "oracle" for o in outcomes)
+    sys.stdout.write(
+        f"{len(outcomes) - failed} of {len(outcomes)} checks passed "
+        f"({oracles} closed-form oracles, {len(outcomes) - oracles} pinned regressions)\n"
+    )
+    return EXIT_CHECK_FAILED if failed else EXIT_OK
 
 
 def _load_plotter() -> ModuleType:
@@ -282,6 +314,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             _sweep(args.spec, args.out, args.plot)
         elif args.command == "ui":
             _ui(args.port)
+        elif args.command == "verify":
+            return _verify(args.only, args.expectations)
         else:
             _consensus(args.spec, args.out, args.plot)
     except (ValidationError, ValueError, OSError, yaml.YAMLError, ImportError) as exc:

@@ -370,3 +370,80 @@ class TestFeedbackOutputs:
         assert "Control success" in svg
         assert "mode = closed" in svg
         assert "Purity of S after feedback" in svg
+
+
+@pytest.mark.unit
+class TestRobustnessPlot:
+    def test_cli_draws_one_row_per_noise_kind(self, tmp_path: Path) -> None:
+        out = tmp_path / "exp7"
+        spec = LIBRARY / "sweeps" / "exp7_noise_robustness.yaml"
+        assert main(["sweep", str(spec), "--out", str(out), "--plot"]) == 0
+        svg = (out / "sweep.svg").read_text()
+        for title in ("dephasing", "depolarising", "amplitude damping", "informed consensus C*"):
+            assert title in svg
+        assert "readout_error = 0.1" in svg
+
+    def test_not_redundant_points_are_drawn_at_zero_with_a_note(self, tmp_path: Path) -> None:
+        from qreality.viz import plot_robustness
+
+        rows = [
+            {
+                "kind": "depolarising",
+                "p": p,
+                "eps": 0.0,
+                "redundancy": r,
+                "knowledge": k,
+                "informed_consensus": c,
+            }
+            for p, r, k, c in ((0.0, 6.0, 1.0, 1.0), (1.0, None, 0.5, 0.0))
+        ]
+        paths = plot_robustness(rows, tmp_path / "r", "kind", "p", "eps", n_env=6)
+        assert "not redundant" in paths[1].read_text()
+
+    def test_rejects_rows_without_observer_metrics(self, tmp_path: Path) -> None:
+        from qreality.viz import plot_robustness
+
+        rows = [
+            {
+                "kind": "dephasing",
+                "p": 0.0,
+                "redundancy": 1.0,
+                "knowledge": None,
+                "informed_consensus": None,
+            }
+        ]
+        with pytest.raises(ValueError, match="observers"):
+            plot_robustness(rows, tmp_path / "r", "kind", "p", None, n_env=1)
+
+    def test_sweep_needs_two_varying_paths(self, tmp_path: Path) -> None:
+        spec = tmp_path / "s.yaml"
+        spec.write_text(
+            "kind: sweep\nname: s\nplot: robustness\nbase:\n  name: s\n  seed: 1\n"
+            "  environment: {n_qubits: 1}\n  interaction: {uniform_theta: pi}\n"
+            "  observers: [{name: A, fragment: [E0]}]\n"
+            "grid:\n  interaction.uniform_theta: [0, pi]\n"
+        )
+        assert main(["sweep", str(spec), "--out", str(tmp_path / "o"), "--plot"]) == 2
+
+    def test_spec_rejects_four_varying_paths_before_running(self) -> None:
+        from pydantic import ValidationError
+
+        from qreality.experiments import SweepSpec
+
+        grid = {
+            "noise.channels.0.kind": ["dephasing", "depolarising"],
+            "noise.channels.0.p": [0, 1],
+            "observers.0.readout_error": [0, 0.1],
+            "seed": [1, 2],
+        }
+        base = {
+            "name": "b",
+            "seed": 1,
+            "environment": {"n_qubits": 1},
+            "noise": {"channels": [{"kind": "dephasing", "p": 0, "qubits": ["E0"]}]},
+            "observers": [{"name": "A", "fragment": ["E0"]}],
+        }
+        with pytest.raises(ValidationError, match="two or three varying"):
+            SweepSpec.model_validate(
+                {"name": "s", "plot": "robustness", "base": base, "grid": grid}
+            )

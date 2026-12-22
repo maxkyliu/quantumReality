@@ -1,0 +1,34 @@
+# Experiment 7: noise robustness (proposal §9).
+# Ideal records (CNOT copies on 6 environment qubits), three observers with two qubits each.
+# Environmental noise is a physical channel on every record qubit; detector noise is the
+# observers' readout error, applied to all three at once through `linked`. The two act on
+# different layers: readout error never changes the records or R_0.1.
+# - dephasing commutes with Z records, so R_0.1 stays 6 at any strength;
+# - depolarising flips each record with probability p/2 and erases them at p = 1;
+# - amplitude damping turns 1-records into 0-records with probability p (a Z-channel).
+kind: sweep
+name: exp7_noise_robustness
+description: R_0.1, knowledge K and informed consensus C* against channel strength, per noise kind and readout error.
+plot: robustness
+base:
+  name: exp7_noise_robustness
+  idealisation: noisy
+  seed: 20261221
+  n_trials: 500
+  system: {n_qubits: 1, initial_state: plus}
+  environment: {n_qubits: 6, initial_state: zero}
+  interaction: {uniform_theta: pi}
+  noise:
+    channels:
+      - {kind: dephasing, p: 0.0, qubits: [E0, E1, E2, E3, E4, E5]}
+  observers:
+    - {name: A, fragment: [E0, E1]}
+    - {name: B, fragment: [E2, E3]}
+    - {name: C, fragment: [E4, E5]}
+  analysis: {delta: 0.1}
+grid:
+  noise.channels.0.kind: [dephasing, depolarising, amplitude_damping]
+  noise.channels.0.p: [0, 0.1, 0.2, 0.3, 0.5, 0.75, 1]
+  observers.0.readout_error: [0, 0.05, 0.1]
+linked:
+  observers.0.readout_error: [observers.1.readout_error, observers.2.readout_error]

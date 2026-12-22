@@ -1,7 +1,7 @@
 # Investigation: Does shared, apparently objective reality emerge from redundant, independently accessible information?
 
 Date: 21 Dec 2026 · Status: pre-study (spike), to be repeated as Experiment 8 in the real codebase
-Code: [`spikes/consensus_spike.py`](../../spikes/consensus_spike.py). The calculation is exact: there is no sampling, and expectations are taken over the full joint Born distribution.
+Code: [`spikes/consensus_spike.py`](https://github.com/maxkyliu/quantumReality/blob/main/spikes/consensus_spike.py). The calculation is exact: there is no sampling, and expectations are taken over the full joint Born distribution.
 
 ## Short answer
 

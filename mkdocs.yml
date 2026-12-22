@@ -1,0 +1,41 @@
+site_name: qreality
+site_description: Simulator for decoherence, Quantum Darwinism and observer inference
+repo_url: https://github.com/maxkyliu/quantumReality
+docs_dir: docs
+strict: true
+theme:
+  name: material
+  features: [navigation.sections, content.code.copy]
+  palette:
+    scheme: default
+    primary: indigo
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.superfences
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            show_source: false
+            show_root_heading: true
+            members_order: source
+            docstring_style: google
+nav:
+  - Home: index.md
+  - Installation and use: installation.md
+  - Architecture: architecture.md
+  - Experiment library: experiments.md
+  - Equations:
+      - Definitions: spec/definitions.md
+      - Reference results: spec/reference_results.md
+  - Validation: validation.md
+  - Limitations: limitations.md
+  - API: api.md
+  - Research report (D8): report/d8_report.md
+  - Investigations:
+      - Emergent objectivity: investigations/emergent_objectivity.md

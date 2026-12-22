@@ -65,11 +65,15 @@ class SweepSpec(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     kind: Literal["sweep"] = "sweep"
-    plot: Literal["decoherence", "information_profile", "consensus", "feedback"] = "decoherence"
+    plot: Literal["decoherence", "information_profile", "consensus", "feedback", "robustness"] = (
+        "decoherence"
+    )
     name: str = Field(min_length=1)
     description: str = ""
     base: ExperimentConfig
     grid: dict[str, tuple[GridValue, ...]] = Field(min_length=1)
+    # leader grid path -> follower paths that take the leader's value at every point
+    linked: dict[str, tuple[str, ...]] = Field(default_factory=dict)
 
     @field_validator("grid")
     @classmethod
@@ -80,7 +84,31 @@ class SweepSpec(BaseModel):
         return grid
 
     @model_validator(mode="after")
+    def _check_linked(self) -> SweepSpec:
+        owners: dict[str, str] = {}
+        for leader, followers in self.linked.items():
+            if leader not in self.grid:
+                raise ValueError(f"linked leader {leader!r} is not a grid path")
+            for follower in followers:
+                if follower == leader:
+                    raise ValueError(f"linked path {leader!r} lists itself as a follower")
+                if follower in self.grid:
+                    raise ValueError(f"linked follower {follower!r} is also a grid path")
+                if owners.setdefault(follower, leader) != leader:
+                    raise ValueError(f"linked follower {follower!r} follows more than one path")
+                _walk(self.base.model_dump(mode="json"), follower)
+        return self
+
+    @model_validator(mode="after")
     def _check_grid(self) -> SweepSpec:
+        if self.plot == "robustness":
+            varying = [p for p, values in self.grid.items() if len(values) > 1]
+            if not 2 <= len(varying) <= 3:
+                raise ValueError(
+                    "plot 'robustness' needs two or three varying grid paths, in order: the "
+                    "facet (such as the noise kind), the x axis (its strength) and optionally "
+                    f"the series (readout error); this grid varies {len(varying)}"
+                )
         if self.plot == "information_profile":
             varying = [p for p in THRESHOLD_PATHS if len(self.grid.get(p, ())) > 1]
             if varying:
@@ -115,7 +143,8 @@ class SweepSpec(BaseModel):
     def config_at(self, point: dict[str, GridValue]) -> ExperimentConfig:
         config = self.base
         for path, value in point.items():
-            config = with_parameter(config, path, value)
+            for target in (path, *self.linked.get(path, ())):
+                config = with_parameter(config, target, value)
         return config
 
 

@@ -165,7 +165,7 @@ Each phase works test-first, red then green then refactor, with at least 80% cov
 ### Phase 0: Scientific specification (1–2 weeks) → D1
 - [ ] Write `docs/spec/definitions.md`: the formulas in §8 of the proposal, conventions (qubit order, endianness, log base, pointer basis = Z), the redundancy definition, and the default δ = 0.1.
 - [ ] Choose the redundancy estimator: use the Holevo-based R_δ as the primary measure and report the MI-based one alongside it. The plan records the reason: MI counts quantum correlations that observers cannot access (proposal §13, metric risk).
-- [ ] Write `experiments.md` with one protocol per experiment, covering every field listed in proposal §12: initial state, circuit, partition, noise, measurement, repetitions, metrics, selection, and uncertainty.
+- [x] Write `experiments.md` (done in sprint 8 as `docs/experiments.md`) with one protocol per experiment, covering every field listed in proposal §12: initial state, circuit, partition, noise, measurement, repetitions, metrics, selection, and uncertainty.
 - [ ] Freeze the analytic oracles in §4 as `reference_results.md`, with numerical values for N ∈ {1, 4, 8, 12} and θ ∈ {0, π/4, π/2, π}.
 - [ ] Draft the Pydantic schema and three example YAML scenarios.
 - **Exit:** a reviewer signs off on the spec, and the schema validates the example configs.
@@ -254,11 +254,11 @@ Each phase works test-first, red then green then refactor, with at least 80% cov
 ### Phase 5: Feedback, noise and validation (2–4 weeks) → D5–D8
 - [x] `feedback.py`: a policy maps the posterior or record to an action from a fixed set, such as {I, X_S, Z_S, re-prepare S}. Each action is a Kraus channel, applied through a quantum instrument (the measured fragment collapses to the observed outcome before the action). Every step is logged as (t, observer, trigger, action, ρ before and after hashes).
 - [x] Experiment 6: open loop against closed loop, with physical interventions, filtering and belief updates logged separately.
-- [ ] Experiment 7: dephasing, depolarising and readout noise, and how redundancy and agreement survive as noise increases. Environmental noise (a physical channel) is kept separate from detector noise (in the observer layer).
+- [x] Experiment 7: dephasing, depolarising and readout noise, and how redundancy and agreement survive as noise increases. Environmental noise (a physical channel) is kept separate from detector noise (in the observer layer).
 - [x] An invariant test that probabilities only change when an explicit channel is in the log.
-- [ ] Full experiment library (Experiments 1–7 as YAML) with expected-result checks in CI.
-- [ ] Documentation: architecture, installation, API (mkdocs plus mkdocstrings), equations, validation and limitations.
-- [ ] Research report D8, separating reproduced theory, simulation observations and open questions.
+- [x] Full experiment library (Experiments 1–7 as YAML) with expected-result checks in CI.
+- [x] Documentation: architecture, installation, API (mkdocs plus mkdocstrings), equations, validation and limitations.
+- [x] Research report D8, separating reproduced theory, simulation observations and open questions.
 - **Exit:** all success criteria (a)–(f) from proposal §5 are demonstrated and traced in `docs/validation.md`.
 
 **Sprint 7 status (2026-12-21).** Feedback mode (FR-09) and Experiment 6 are done; see `docs/spec/definitions.md` §9.
@@ -271,7 +271,16 @@ Each phase works test-first, red then green then refactor, with at least 80% cov
   - `sweeps/exp6_feedback_sweep.yaml` plots open against closed loop. Closed-loop purity dips at intermediate coupling, then returns to 1 as A's record improves, while open-loop purity decays to ½.
   - The UI has a Feedback page and a fifth ready-made scenario.
 
-Left for sprint 8: Experiment 7, the full library with CI checks, the documentation site and the research report.
+**Sprint 8 status (2026-12-21). Phase 5 complete; the exit criterion is met.** Criteria (a)–(f) and the §12 negative controls are traced to named tests in `docs/validation.md`.
+- **Experiment 7:** `sweeps/exp7_noise_robustness.yaml` crosses three environmental channels with p ∈ [0, 1] and readout error ε on all observers. Sweeps gained `linked` paths, so one value can drive several parameters, and a `robustness` figure.
+  - Closed forms checked: dephasing leaves Z records intact; depolarising acts as BSC(p/2) on each record; amplitude damping acts as a Z-channel.
+  - Readout error never changes R_δ. Environment noise never changes ρ_S.
+  - Observers cannot tell depolarising p from readout error p/2: their statistics are identical, while R_δ differs (2 against 6).
+- **Library checks:** `experiments/expected_results.yaml` holds 77 checks over all 14 library files: 62 closed-form oracles and 15 pinned regressions. `qreality verify` runs them, and CI runs both `pytest` and `qreality verify`.
+- **Reproducibility:** every library run repeats exactly, and two processes write byte-identical `result.json`.
+- **Docs:** an mkdocs site (Material and mkdocstrings) covers installation, architecture, the library with per-experiment protocols, equations, API, validation and limitations. CI builds it with `--strict`.
+- **D8 report:** `docs/report/d8_report.md` labels every finding as reproduced theory (T) or simulation observation (O) and lists open questions. `docs/report/make_figures.sh` regenerates its figures.
+- **Still open:** the Qiskit Aer cross-check, quantum trajectories for more than 11 noisy environment qubits, and the licence (§8).
 
 **Overall:** about 11–18 weeks for one developer including Phase 0. The proposal's 8–13 weeks covers Phases 1–5.
 
